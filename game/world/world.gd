@@ -8517,6 +8517,27 @@ func _set_pic12(path: String) -> void:
 	elif ResourceLoader.exists(path):
 		(_pic12 as TextureRect).texture = load(path)
 	_pic12.visible = true
+	_pic12.modulate = Color.WHITE
+	box.get_parent().move_child(_pic12, box.get_index())
+
+
+## 휴대폰(화면 틀 안)이 보이게 그림을 화면 틀 아래로 내리고 어둡게
+func _pic_under_phone12() -> void:
+	if _pic12 == null or not is_instance_valid(_pic12):
+		return
+	_pic12.visible = true
+	(_pic12 as TextureRect).texture = load("res://art/bg/home12.png")     # 집에 와서 충전기를 꽂은 밤
+	_pic12.modulate = Color(0.45, 0.45, 0.5)
+	box.get_parent().move_child(_pic12, hud.get_index())
+
+
+## 석 달 묵은 단체방 세 줄(8장 대본의 부장 글)
+func _chat12() -> Dictionary:
+	var ls: Array = []
+	for l: Dictionary in scene_lines("8-6"):
+		if l.get("cond", "") == "단체방":
+			ls.append_array(_phone_wrap(l["text"]))
+	return {"from": "팀 단체방 · 석 달 전", "lines": ls if not ls.is_empty() else ["(읽지 않은 메시지 3)"]}
 
 
 ## 구역에 들 때(load_area 끝)
@@ -8696,6 +8717,12 @@ func _ending12(e: String) -> void:
 		if String(l.get("text", "")).begins_with("THE END"):
 			_end12 = l["text"]
 			continue
+		if l.get("cond", "") == "단체방":
+			var m: Dictionary = l.duplicate()      # "나 (단체방):" 줄은 조건이 아니라 휴대폰에 쓰는 답장
+			m.erase("cond")
+			m["who"] = "나 (단체방)"
+			lines.append(m)
+			continue
 		lines.append(l)
 	_after_talk = func() -> void: _epilogue12()
 	box.play(lines)
@@ -8753,9 +8780,8 @@ func _on_page12(p: Dictionary) -> void:
 		if p["who"] == "철수" and t.begins_with("\"") and _form8 != null and is_instance_valid(_form8):
 			_form8.add(t)
 		elif p["who"] == "나 (단체방)":
-			if _pic12 != null and is_instance_valid(_pic12):
-				_pic12.visible = false     # 그림이 화면 틀 위에 있어 휴대폰을 가린다
-			hud.show_phone({"notes": [{"from": "팀 단체방", "lines": ["(세 줄)", "…"]}, {"from": "나", "lines": _phone_wrap(t)}]})
+			_pic_under_phone12()
+			hud.show_phone({"notes": [{"from": "팀 단체방 · 답장 보냄", "lines": _phone_wrap(t)}]})   # 답장만(길어서 대화창에 가리지 않게)
 		elif p["who"] == "" and t.begins_with("\"산재 처리 신청서"):
 			if _form8 == null or not is_instance_valid(_form8):
 				_show_form8("산재 처리 신청서", "print")
@@ -8808,9 +8834,8 @@ func _on_page12(p: Dictionary) -> void:
 	elif t.begins_with("빈집"):
 		_set_pic12("res://art/bg/home12.png")
 	elif t.begins_with("단체방. 세 줄") or "답장을 쓴다" in t:
-		if _pic12 != null and is_instance_valid(_pic12):
-			_pic12.visible = false     # 그림이 화면 틀 위에 있어 휴대폰을 가린다
-		hud.show_phone({"notes": [{"from": "팀 단체방", "lines": ["(석 달 묵은 세 줄)"]}]})
+		_pic_under_phone12()
+		hud.show_phone({"notes": [_chat12()]})
 	elif t.begins_with("전송"):
 		_set_pic12("res://art/bg/home12.png")
 	elif t.begins_with("아침. 유리문 앞") or t.begins_with("아침. 회사 앞"):
@@ -8846,6 +8871,9 @@ func _pump12(out: String, shots: Dictionary, limit: int = 1500) -> void:
 				flags["_s_" + path + str(flags.get("ending", ""))] = true
 				await _wait(0.3)
 				await _shot(out, shots[path] + str(flags.get("ending", "")))
+		if hud.phone_open() and box.active and box._i < box._pages.size() and str(box._pages[box._i].get("who", "")) == "나 (단체방)" and not flags.has("_s_reply" + str(flags.get("ending", ""))):
+			flags["_s_reply" + str(flags.get("ending", ""))] = true
+			await _shot(out, "q-답장" + str(flags.get("ending", "")))
 		if hud.phone_open() and not flags.has("_s_phone" + str(flags.get("ending", ""))):
 			flags["_s_phone" + str(flags.get("ending", ""))] = true
 			await _wait(0.3)
@@ -8916,8 +8944,9 @@ func _run_story12() -> void:
 	print("고르기: 칸 %s" % str(choice12_options().map(func(o: Array) -> String: return o[0])))
 	var keep_flags: Dictionary = flags.duplicate(true)
 	var keep_items: Dictionary = items.duplicate(true)
-	for e: String in ["a", "b", "c"]:
-		if e != "a":
+	var ends: Array = ["c"] if "--ending=c" in OS.get_cmdline_user_args() else ["a", "b", "c"]
+	for e: String in ends:
+		if e != ends[0]:
 			flags = keep_flags.duplicate(true)
 			items = keep_items.duplicate(true)
 			_end12 = ""
