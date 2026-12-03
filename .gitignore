@@ -1,0 +1,13 @@
+# Godot이 다시 만드는 것
+game/.godot/
+*.tmp
+
+# 원본 그림(4.5GB) — 클라우드 드라이브나 외장 하드로 따로 옮김
+/art/
+
+# 다시 만들 수 있는 것: 녹화 영상, 시험 장면, 기록
+/_rec/
+/_shots/
+/*.log
+/seen.npy
+__pycache__/
