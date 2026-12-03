@@ -110,7 +110,9 @@ def main():
                 "director_room", "retire_envelope", "meadow_alone", "gold_paper",
                 "inn_lying", "inn_meal", "well_dusk", "tie_mirror", "yetinest_wall9",
                 "lulu_room10", "royals10", "sign10", "books10", "tower10", "torches10",
-                "line11", "counters11", "mungge11", "giant11", "drawer11", "dawn11"):               # 한 장짜리 배경(첫 장면)
+                "line11", "counters11", "mungge11", "giant11", "drawer11", "dawn11",
+                "approve12", "callboard12", "farewell12", "home12", "office_front12", "chicken12",
+                "board12", "rainbow12", "opendoor12", "friday12", "sign12"):               # 한 장짜리 배경(첫 장면)
         if os.path.exists(f"art/bg/{one}.png"):
             shutil.copy2(f"art/bg/{one}.png", f"game/art/bg/{one}.png")
             n += 1

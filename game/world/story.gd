@@ -14,7 +14,8 @@ const STEPS := ["hello", "greet", "chulsu", "slime", "bonggu", "rat",
 	"c8_archive", "c8_office", "c8_end",                                   # 8장은 story8.gd
 	"c9_inn", "c9_town", "c9_well", "c9_chulsu", "c9_gather", "c9_plaza", "c9_end",
 	"c10_sneak", "c10_hall", "c10_room", "c10_boss", "c10_sign", "c10_king", "c10_end",
-	"c11_line", "c11_gate", "c11_desk", "c11_mungge", "c11_boss1", "c11_boss2", "c11_drawer", "c11_end"]    # 9장은 story9.gd
+	"c11_line", "c11_gate", "c11_desk", "c11_mungge", "c11_boss1", "c11_boss2", "c11_drawer", "c11_end",
+	"c12_stamp", "c12_farewell", "c12_desk", "c12_last", "c12_ending", "c12_end"]    # 9장은 story9.gd
 const Story2 := preload("res://world/story2.gd")
 const Story3 := preload("res://world/story3.gd")
 const Story4 := preload("res://world/story4.gd")
@@ -25,6 +26,7 @@ const Story8 := preload("res://world/story8.gd")
 const Story9 := preload("res://world/story9.gd")
 const Story10 := preload("res://world/story10.gd")
 const Story11 := preload("res://world/story11.gd")
+const Story12 := preload("res://world/story12.gd")
 const GREET := ["여관 주인", "상인", "농부 할머니"]
 const SLIMES := 5
 const RATS := 8
@@ -77,6 +79,8 @@ static func objective(w: Node) -> String:
 		return Story10.objective(w)
 	if Story11.active(w):
 		return Story11.objective(w)
+	if Story12.active(w):
+		return Story12.objective(w)
 	match step(w):
 		"hello": return "촌장에게 말을 걸자"
 		"greet":
@@ -108,7 +112,7 @@ static func objective(w: Node) -> String:
 static func extra_npcs(w: Node, area: String) -> Array:
 	var s := step(w)
 	if at_least(w, "c8_end") and s != "free":
-		return Story9.extra_npcs(w, area) + Story10.extra_npcs(w, area) + Story11.extra_npcs(w, area)     # 8장 뒤: 흩어진 동료는 9장이 세운다(2~5장의 합류 전 모습은 다시 세우지 않음)
+		return Story9.extra_npcs(w, area) + Story10.extra_npcs(w, area) + Story11.extra_npcs(w, area) + Story12.extra_npcs(w, area)     # 8장 뒤: 흩어진 동료는 9장이 세운다(2~5장의 합류 전 모습은 다시 세우지 않음)
 	var out: Array = Story2.extra_npcs(w, area) if at_least(w, "end") else []
 	if at_least(w, "c2_end"):
 		out.append_array(Story3.extra_npcs(w, area))
@@ -153,6 +157,8 @@ static func talk(w: Node, who: String) -> Dictionary:
 		return Story10.talk(w, who)
 	if Story11.active(w):
 		return Story11.talk(w, who)
+	if Story12.active(w):
+		return Story12.talk(w, who)
 	match who:
 		"촌장":
 			if s == "hello":
@@ -231,6 +237,8 @@ static func targets(w: Node) -> Dictionary:
 		return Story10.targets(w)
 	if Story11.active(w):
 		return Story11.targets(w)
+	if Story12.active(w):
+		return Story12.targets(w)
 	var s := step(w)
 	match s:
 		"hello": return {"who": ["촌장"], "area": ["town"]}

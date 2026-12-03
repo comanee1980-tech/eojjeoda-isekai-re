@@ -27,6 +27,7 @@ const Story10 := preload("res://world/story10.gd")
 const Gyeoksik := preload("res://battle/boss_gyeoksik.gd")
 const PalaceGuard := preload("res://world/palace_guard.gd")
 const Story11 := preload("res://world/story11.gd")
+const Story12 := preload("res://world/story12.gd")
 const Gukjang := preload("res://battle/boss_gukjang.gd")
 const Staple := preload("res://battle/boss_staple.gd")
 const Octo := preload("res://battle/boss_octo.gd")
@@ -135,6 +136,7 @@ func _ready() -> void:
 	chapter["scenes"].append_array(Util.read_json("res://data/ch09.json")["scenes"])
 	chapter["scenes"].append_array(Util.read_json("res://data/ch10.json")["scenes"])
 	chapter["scenes"].append_array(Util.read_json("res://data/ch11.json")["scenes"])
+	chapter["scenes"].append_array(Util.read_json("res://data/ch12.json")["scenes"])
 	_areas = Areas.all()
 	var args := OS.get_cmdline_user_args()
 	_test = "--test" in args
@@ -411,7 +413,7 @@ func _ready() -> void:
 
 	var start_area := "town"
 	var start_pos := Vector2.INF
-	var story_run := "--story" in args or "--play" in args or "--story2" in args or "--story3" in args or "--story4" in args or "--story5" in args or "--story6" in args or "--story7" in args or "--story8" in args or "--story9" in args or "--story10" in args or "--story11" in args or "".join(args).contains("--clip=")
+	var story_run := "--story" in args or "--play" in args or "--story2" in args or "--story3" in args or "--story4" in args or "--story5" in args or "--story6" in args or "--story7" in args or "--story8" in args or "--story9" in args or "--story10" in args or "--story11" in args or "--story12" in args or "".join(args).contains("--clip=")
 	if _test:
 		flags = {"step": "free", "chulsu": true, "bonggu": true}    # 시험: 이야기와 상관없이 다 열어 둔다
 		player.learned = {"spin": true, "thrust": true, "slam": true}
@@ -439,6 +441,12 @@ func _ready() -> void:
 				_ch10_pending = true                # 10장 전에 9장을 끝낸 저장: 사흘 걸어 왕도의 밤
 			if flags.get("c10_done", false) and flags.get("step", "") == "c10_end":
 				_ch11_pending = true                # 11장 전에 10장을 끝낸 저장: 관리국 정문 앞 줄
+			if flags.get("c11_done", false) and flags.get("step", "") == "c11_end":
+				_ch12_pending = true                # 12장 전에 11장을 끝낸 저장: 처리 완료
+			if flags.get("step", "") in ["c12_stamp", "c12_farewell"]:
+				_ch12_pending = true                # 12-1·12-2 컷신 도중의 저장: 처음부터
+			if flags.get("step", "") in ["c12_last", "c12_ending"]:
+				flags["step"] = "c12_desk"          # 마지막 한 장·엔딩 도중의 저장: 창구로
 			player.exp = int(s.get("exp", 0))
 			player.learned = s.get("learned", {})
 			gold = int(s.get("gold", 0))
@@ -595,6 +603,25 @@ func _ready() -> void:
 		player.hp = player.max_hp
 		start_area = "capital"
 		start_pos = Vector2(1050, 200)
+	if "--story12" in args:
+		# 11장 시험: 10장을 끝낸 상태(왕도 새벽 전, 동료 일곱 + 뭉게)
+		flags = {"step": "c11_end", "c11_done": true, "c10_done": true, "c9_done": true, "boss_gyeoksik": true, "c8_done": true, "c7_done": true, "lulu": true, "chulsu": true, "bonggu": true, "minari": true,
+			"nana": true, "dolsoe": true, "kkubeok": true, "bench": ["minari", "nana", "dolsoe"],
+			"join_lv_chulsu": 1, "join_lv_bonggu": 2, "join_lv_minari": 6, "join_lv_nana": 9, "join_lv_dolsoe": 13, "join_lv_kkubeok": 16, "join_lv_lulu": 4,
+			"bridge": true, "boss_kingslime": true, "boss_shroomking": true, "mushroom_gone": true, "stamp_morel": true, "stamp_oasis": true,
+			"stamp_termen": true, "stamp_nebel": true,
+			"boss_catboss": true, "boss_turtle": true, "sandstorm_gone": true, "c3_done": true, "boss_golem": true, "boss_yeti": true, "dawn_armor": true,
+			"termen_warm": true, "yeti_door": true, "c4_done": true, "boss_octo": true, "dawn_sword": true, "boss_fogking": true, "fog_gone": true,
+			"c5_done": true, "mungge": true, "kku_wake": 3, "pen": true, "boss_injoo": true, "c6_done": true, "c7_gate": true, "boss_staple": true,
+			"no_sword": false, "wood_sword": true, "phone_dead": true, "pet9": [0, 1, 2, 3, 4, 5],
+			"gear": {"weapon": "woodsword", "armor": "dawn"}, "owned": ["sword", "suit", "sword3", "desert", "sword4", "dawn", "dawnsword", "woodsword"]}
+		items = {"pot": 8, "pen": 1, "lunch": 1, "lid": 1, "parcel": 1, "flag": 1, "files": 1, "ledger": 1, "woodsword": 1}
+		gold = 2300
+		player.learned = {"spin": true, "thrust": true, "slam": true}
+		player.set_level(23)
+		player.hp = player.max_hp
+		start_area = "office11"
+		start_pos = Vector2(959, 900)
 	if "".join(args).contains("--clip=") and not "--clip=intro" in args:
 		flags["step"] = "free"         # 매드무비 장면: 첫 장면(사무실)을 건너뛴다
 	if not flags.has("step"):
@@ -609,6 +636,8 @@ func _ready() -> void:
 		_start_ch10.call_deferred()
 	if _ch11_pending and not _test:
 		_start_ch11.call_deferred()
+	if _ch12_pending and not _test:
+		_start_ch12.call_deferred()
 
 	var clip_on := false
 	for a_: String in args:
@@ -654,6 +683,9 @@ func _ready() -> void:
 	elif "--story11" in args:
 		_test = true
 		_run_story11()
+	elif "--story12" in args:
+		_test = true
+		_run_story12()
 	elif story_run:
 		_test = true
 		_run_story()
@@ -867,6 +899,7 @@ func load_area(id: String, at: Vector2 = Vector2.INF, face: int = -1) -> void:
 	_place_props9()
 	_ch10_enter()
 	_ch11_enter()
+	_ch12_enter()
 
 
 ## 막힌 곳 그림을 지금 구역의 지도로 다시 만든다.
@@ -2282,6 +2315,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.show_skill(Screen.next_size())
 		get_viewport().set_input_as_handled()
 		return
+	if _choice12 != null and is_instance_valid(_choice12):
+		var opts := choice12_options()
+		for k in opts.size():
+			if event.is_action_pressed("order_%d" % (k + 1)):
+				pick12(opts[k][0])
+				get_viewport().set_input_as_handled()
+				return
 	if board_open:
 		for k in 3:
 			if event.is_action_pressed("order_%d" % (k + 1)):
@@ -4771,6 +4811,7 @@ func _on_page2(p: Dictionary) -> void:
 	_on_page9(p)
 	_on_page10(p)
 	_on_page11(p)
+	_on_page12(p)
 	_on_page8(p)
 	if _papers != null and is_instance_valid(_papers) and p["kind"] != "stage":
 		var tx: String = p["text"]
@@ -8193,6 +8234,8 @@ func _chapter11_end() -> void:
 	await _fade_to(0.0, 0.8)
 	player.frozen = false
 	_save()
+	if not _test:
+		_start_ch12()
 
 
 ## 11장 대본의 연출 줄
@@ -8430,3 +8473,467 @@ func _run_story11() -> void:
 	await _shot(out, "p16-끝")
 	print("11장 끝: %s, 단계 %s, 구역 %s, 같이 %s, 쉬는 %s, 밤 %s, 궁극기 다 씀 %s" % [flags.get("c11_done", false), Story.step(self), area_id, str(party.map(func(c: Node2D) -> String: return c.id)), str(_bench()), _night != null and _night.visible, _ult11.is_empty()])
 	print("이야기11 끝")
+
+
+# ───────────────────────────── 12장. 퇴근 ─────────────────────────────
+var _pic12: Control
+var _ch12_pending := false               ## 11장을 끝낸 저장을 불러왔다 → 12-1부터
+var _props12: Array = []
+var _choice12: Control
+var _end12 := ""                         ## 고른 엔딩의 이름 줄("THE END. …")
+
+
+## 11장 끝 → 12-1: 처리 완료
+func _start_ch12() -> void:
+	player.frozen = true
+	await _fade_to(1.0, 0.8)
+	for id: String in Story12.ORDER:
+		flags[id] = true
+	flags["bench"] = Story12.ORDER.duplicate()      # 동료는 모두 문서고에 서 있다
+	flags["mungge"] = true
+	_update_mungge()
+	Story12.set_step(self, "c12_stamp")
+	load_area("archive12")
+	player.position = Story12.START
+	player.facing = 2
+	_cam.reset_smoothing()
+	player.frozen = true
+	_pic12 = _cover_pic("res://art/bg/approve12.png")
+	await _fade_to(0.0, 1.0)
+	_after_talk = func() -> void: _farewell12()
+	box.play(scene_lines("12-1"))
+
+
+func _drop_pic12() -> void:
+	if _pic12 != null and is_instance_valid(_pic12):
+		_pic12.queue_free()
+	_pic12 = null
+
+
+func _set_pic12(path: String) -> void:
+	hud.show_phone({})
+	if _pic12 == null or not is_instance_valid(_pic12):
+		_pic12 = _cover_pic(path)
+	elif ResourceLoader.exists(path):
+		(_pic12 as TextureRect).texture = load(path)
+	_pic12.visible = true
+
+
+## 구역에 들 때(load_area 끝)
+func _ch12_enter() -> void:
+	for p: Variant in _props12:
+		if is_instance_valid(p):
+			(p as Node).queue_free()
+	_props12.clear()
+	if not Story12.active(self):
+		return
+	set_night(false)
+	if area_id == "archive12" and flags.get("c12_door", false):
+		_door12()
+
+
+func _door12() -> void:
+	_props12.append(_prop11("res://art/prop/exitdoor12.png", Story12.DOOR + Vector2(0, 14), 0.9))
+
+
+## 12-2: 촌장·등대지기 할멈이 온다. 국장이 먼저 문을 지난다
+func _farewell12() -> void:
+	player.frozen = true
+	_drop_pic12()
+	_hide_form8()
+	Story12.set_step(self, "c12_farewell")
+	_after_talk = func() -> void: _desk12_in()
+	box.play(scene_lines("12-2"))
+
+
+## 갑옷을 돌려준다: 출근용 양복으로
+func _unarmor12() -> void:
+	var g: Dictionary = Shop.gear(self)
+	g["armor"] = "suit"
+	flags["dawn_armor"] = false
+	flags["owned"] = (flags.get("owned", []) as Array).filter(func(x: String) -> bool: return x != "dawn")
+	Shop.apply(self)
+
+
+## 검을 다 돌려준다(새벽빛 검은 철수에게, 나무 검은 동동에게)
+func _unsword12() -> void:
+	flags["dawn_sword"] = false
+	var own: Array = (flags.get("owned", []) as Array).filter(func(x: String) -> bool: return not x in ["dawnsword", "woodsword"])
+	flags["owned"] = own
+	var g: Dictionary = Shop.gear(self)
+	if g["weapon"] in ["dawnsword", "woodsword"]:
+		g["weapon"] = "sword4" if "sword4" in own else ("sword3" if "sword3" in own else "sword")
+	Shop.apply(self)
+
+
+## 12-3 첫머리: 주인공이 창구를 차린다
+func _desk12_in() -> void:
+	player.frozen = true
+	_drop_pic12()
+	Story12.set_step(self, "c12_desk")
+	player.position = Story12.MYDESK + Vector2(0, 30)
+	var lines: Array = find_block("12-3", "호명").filter(func(l: Dictionary) -> bool: return not String(l.get("text", "")).begins_with("사만 백십이 건"))
+	_after_talk = func() -> void:
+		_hide_form8()
+		player.frozen = false
+		if not flags.get("tip_desk12", false):
+			flags["tip_desk12"] = true
+			hud.show_tip("문 앞에서", "줄 선 사람에게 말을 걸어 한 건씩 처리하세요. 맡은 물건은 주인에게 돌려줍니다.\n문 앞의 동료 일곱과도 이야기할 수 있습니다(골라서).")
+		_save()
+	box.play(lines)
+
+
+func queue12_done(who: String) -> void:
+	_hide_form8()
+	flags["q12_" + who] = true
+	match who:
+		"황 사장": items.erase("lid")
+		"택배 기사": items.erase("parcel")
+		"꼬마 동동":
+			items.erase("woodsword")
+			_unsword12()
+	_float_text("처리 완료", player.global_position + Vector2(-30, -90), Color(1, 0.9, 0.6))
+	refresh_cast()
+	if who == Story12.LAST:
+		var nine: Array = find_block("12-3", "호명").filter(func(l: Dictionary) -> bool: return String(l.get("text", "")).begins_with("사만 백십이 건"))
+		player.frozen = true
+		_after_talk = func() -> void:
+			player.frozen = false
+			_save()
+		box.play(nine)
+	elif Story12.first_done(self) == Story12.FIRST.size():
+		_float_text("구 반장이 장부를 들고 돌아왔다", player.global_position + Vector2(-90, -120), Color(0.9, 0.95, 1))
+	_save()
+
+
+func mate12_done(id: String) -> void:
+	flags["t12_" + id] = true
+	var n := Story12.talked(self)
+	_float_text("이야기했다 (%d / 7)" % n, player.global_position + Vector2(-50, -90), Color(0.9, 0.95, 1))
+	if n == Story12.ORDER.size():
+		_float_text("양식에 칸을 하나 더 그려도 될 것 같다", player.global_position + Vector2(-110, -120), Color(1, 0.9, 0.6))
+	_save()
+
+
+## 12-3 마지막 한 장: 철수가 읽는다
+func last12() -> void:
+	player.frozen = true
+	Story12.set_step(self, "c12_last")
+	_after_talk = func() -> void: _choose12()
+	box.play(find_block("12-3", "마지막 한 장"))
+
+
+## 12-4: 어느 칸
+func _choose12() -> void:
+	player.frozen = true
+	var lines: Array = scene_lines("12-4")
+	_after_talk = func() -> void: _show_choice12()
+	box.play([lines[0]])
+
+
+func choice12_options() -> Array:
+	var out: Array = [["a", "전출 · 원래 세계로 돌아간다"], ["b", "잔류 · 이세계에 남는다"]]
+	if Story12.talked(self) >= Story12.ORDER.size():
+		out.append(["c", "칸을 하나 더 그린다 · 출퇴근"])
+	return out
+
+
+func _show_choice12() -> void:
+	player.frozen = true
+	if _choice12 != null and is_instance_valid(_choice12):
+		_choice12.queue_free()
+	var opts := choice12_options()
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.1, 0.08, 0.07, 0.92)
+	sb.border_color = Color(0.85, 0.72, 0.45)
+	sb.set_border_width_all(2)
+	sb.set_content_margin_all(10)
+	panel.add_theme_stylebox_override("panel", sb)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	panel.add_child(vb)
+	var head := Util.label(14, Color(1, 0.95, 0.8))
+	head.text = "어느 칸에 찍을까?"
+	vb.add_child(head)
+	for k in opts.size():
+		var b := Button.new()
+		b.text = "%d   %s" % [k + 1, opts[k][1]]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_override("font", Util.font())
+		b.add_theme_font_size_override("font_size", 13)
+		var e: String = opts[k][0]
+		b.pressed.connect(func() -> void: pick12(e))
+		vb.add_child(b)
+	var ui: Node = box.get_parent()
+	ui.add_child(panel)
+	ui.move_child(panel, box.get_index())
+	panel.position = Vector2(180, 110)
+	panel.custom_minimum_size = Vector2(280, 0)
+	_choice12 = panel
+
+
+func pick12(e: String) -> void:
+	if _choice12 != null and is_instance_valid(_choice12):
+		_choice12.queue_free()
+	_choice12 = null
+	_hide_form8()
+	flags["ending"] = e
+	if e == "c":
+		var lines: Array = scene_lines("12-4").filter(func(l: Dictionary) -> bool: return l["t"] == "say" and l["who"] != "")
+		_after_talk = func() -> void: _ending12(e)
+		box.play(lines)
+	else:
+		_ending12(e)
+
+
+## 12-5: 고른 칸의 엔딩
+func _ending12(e: String) -> void:
+	player.frozen = true
+	Story12.set_step(self, "c12_ending")
+	var lines: Array = []
+	for l: Dictionary in scene_lines("12-5" + e):
+		if String(l.get("text", "")).begins_with("THE END"):
+			_end12 = l["text"]
+			continue
+		lines.append(l)
+	_after_talk = func() -> void: _epilogue12()
+	box.play(lines)
+
+
+## 12-6: 맺음 그림
+func _epilogue12() -> void:
+	player.frozen = true
+	_hide_form8()
+	_set_pic12("res://art/bg/sign12.png")
+	_after_talk = func() -> void: _the_end12()
+	box.play(scene_lines("12-6").filter(func(l: Dictionary) -> bool: return not String(l.get("text", "")).begins_with("세 갈래 공통")))
+
+
+func _the_end12() -> void:
+	player.frozen = true
+	_hide_form8()
+	var parts := _end12.split("\"")
+	var name := ("「%s」 엔딩" % parts[1]) if parts.size() >= 3 else ""
+	_end_text.text = "THE END\n%s" % name
+	var tw := create_tween()
+	tw.tween_property(_end_text, "modulate:a", 1.0, 1.2)
+	tw.tween_interval(4.0)
+	tw.tween_property(_end_text, "modulate:a", 0.0, 1.4)
+	await tw.finished
+	_end_text.text = "어쩌다 이세계. 끝까지 읽어 주셔서 고맙습니다."
+	tw = create_tween()
+	tw.tween_property(_end_text, "modulate:a", 1.0, 1.0)
+	tw.tween_interval(3.0)
+	tw.tween_property(_end_text, "modulate:a", 0.0, 1.2)
+	await tw.finished
+	await _fade_to(1.0, 0.8)
+	_drop_pic12()
+	hud.show_phone({})
+	flags["c12_done"] = true
+	flags["bench"] = ["bonggu", "minari", "dolsoe", "kkubeok"]
+	Story12.set_step(self, "c12_end")
+	load_area("town")
+	player.position = _areas["town"].get("start", Vector2(540, 530))
+	_cam.reset_smoothing()
+	for c: Node2D in party:
+		c.snap_to_leader()
+	await _fade_to(0.0, 1.0)
+	player.frozen = false
+	hud.show_tip("엔딩 뒤에도", "엔딩을 봤습니다. 이세계는 그대로 남아 있어 계속 돌아다닐 수 있습니다.")
+	_save()
+
+
+## 12장 대본의 연출 줄
+func _on_page12(p: Dictionary) -> void:
+	if not Story12.active(self):
+		return
+	var t: String = p["text"]
+	if p["kind"] != "stage":
+		if p["who"] == "철수" and t.begins_with("\"") and _form8 != null and is_instance_valid(_form8):
+			_form8.add(t)
+		elif p["who"] == "나 (단체방)":
+			if _pic12 != null and is_instance_valid(_pic12):
+				_pic12.visible = false     # 그림이 화면 틀 위에 있어 휴대폰을 가린다
+			hud.show_phone({"notes": [{"from": "팀 단체방", "lines": ["(세 줄)", "…"]}, {"from": "나", "lines": _phone_wrap(t)}]})
+		elif p["who"] == "" and t.begins_with("\"산재 처리 신청서"):
+			if _form8 == null or not is_instance_valid(_form8):
+				_show_form8("산재 처리 신청서", "print")
+				_form8.add(t)
+		return
+	# 12-1
+	if "볼펜으로 먼저 쓴다" in t:
+		_show_form8("전출 신청서 · 윤정호 · 승인 칸", "print")
+	elif t.begins_with("쿵"):
+		_shake(1.6)
+	elif t.begins_with("문서고 전체가 울린다"):
+		_shake(2.0)
+	elif t.begins_with("광장의 호명판"):
+		_hide_form8()
+		_set_pic12("res://art/bg/callboard12.png")
+	elif "문서고 맨 안쪽 벽이 갈라진다" in t:
+		_drop_pic12()
+		_shake(2.0)
+		if not flags.get("c12_door", false):
+			flags["c12_door"] = true
+			_door12()
+	# 12-2
+	elif "낡은 곡식 장부를 꺼내" in t:
+		items.erase("ledger")
+	elif "주인공이 갑옷을 벗는다" in t:
+		_unarmor12()
+	elif "새벽빛이 냄비 투구에 비친다" in t:
+		flags["dawn_sword"] = false
+	elif t.begins_with("돌아선다. 모두에게 허리를 숙인다"):
+		_set_pic12("res://art/bg/farewell12.png")
+	elif t.begins_with("책상 조각 위에 사원증 하나가 남았다"):
+		_drop_pic12()
+		flags["c12_gone"] = true
+		refresh_cast()
+	# 12-3
+	elif "주인공이 전출 신청서 양식을 든다" in t:
+		_show_form8("전출 신청서 양식 · 결재란", "print")
+	elif t.begins_with("철수가 창구 안쪽에 앉는다"):
+		for n: Node2D in npcs:
+			if n.who == "철수":
+				n.position = Story12.MYDESK + Vector2(0, -6)
+		_show_form8("전출 신청서 · 40,113", "print")
+	elif t.begins_with("철수가 양식의 세 칸을"):
+		if _form8 != null and is_instance_valid(_form8):
+			_form8.add("전출 / 잔류 / 보류")
+	# 12-5a·12-5c
+	elif t.begins_with("막차"):
+		_hide_form8()
+		_set_pic12("res://art/bg/subway.png")
+	elif t.begins_with("빈집"):
+		_set_pic12("res://art/bg/home12.png")
+	elif t.begins_with("단체방. 세 줄") or "답장을 쓴다" in t:
+		if _pic12 != null and is_instance_valid(_pic12):
+			_pic12.visible = false     # 그림이 화면 틀 위에 있어 휴대폰을 가린다
+		hud.show_phone({"notes": [{"from": "팀 단체방", "lines": ["(석 달 묵은 세 줄)"]}]})
+	elif t.begins_with("전송"):
+		_set_pic12("res://art/bg/home12.png")
+	elif t.begins_with("아침. 유리문 앞") or t.begins_with("아침. 회사 앞"):
+		_set_pic12("res://art/bg/office_front12.png")
+	elif t.begins_with("금요일 저녁. 편의점"):
+		_set_pic12("res://art/bg/chicken12.png")
+	elif "제 몸에서 작고 반짝이는 것을 떼어" in t:
+		_float_text("안개 핵을 받았다", player.global_position + Vector2(-50, -90), Color(0.85, 0.9, 1))
+	# 12-5b
+	elif t.begins_with("엘름하임. 게시판 앞"):
+		_set_pic12("res://art/bg/board12.png")
+	elif t.begins_with("하늘에 무지개"):
+		_set_pic12("res://art/bg/rainbow12.png")
+	# 12-5c
+	elif t.begins_with("주인공이 문을 연다. 닫지 않는다") or t.begins_with("월요일 새벽"):
+		_hide_form8()
+		_set_pic12("res://art/bg/opendoor12.png")
+	elif t.begins_with("문서고. 종이의 골짜기는"):
+		_set_pic12("res://art/bg/friday12.png")
+
+
+## 시험: 대화가 끝날 때까지 넘기며, 처음 보는 그림마다 한 장씩 찍는다
+func _pump12(out: String, shots: Dictionary, limit: int = 1500) -> void:
+	var n := 0
+	while n < limit and (box.active or player.frozen) and (_choice12 == null or not is_instance_valid(_choice12)):
+		if box.active:
+			_press("interact")
+		await _wait(0.08)
+		n += 1
+		if _pic12 != null and is_instance_valid(_pic12) and _pic12.visible:
+			var path: String = str((_pic12 as TextureRect).texture.resource_path).get_file().get_basename()
+			if shots.has(path) and not flags.has("_s_" + path + str(flags.get("ending", ""))):
+				flags["_s_" + path + str(flags.get("ending", ""))] = true
+				await _wait(0.3)
+				await _shot(out, shots[path] + str(flags.get("ending", "")))
+		if hud.phone_open() and not flags.has("_s_phone" + str(flags.get("ending", ""))):
+			flags["_s_phone" + str(flags.get("ending", ""))] = true
+			await _wait(0.3)
+			await _shot(out, "q-폰" + str(flags.get("ending", "")))
+
+
+func _run_story12() -> void:
+	var out := ProjectSettings.globalize_path("res://").path_join("../_shots")
+	await _wait(0.6)
+	_start_ch12()
+	await _wait(1.6)
+	var shots := {"approve12": "q01-처리완료", "callboard12": "q02-호명판", "farewell12": "q04-작별",
+		"subway": "q10-막차", "home12": "q11-빈집", "office_front12": "q12-회사앞", "chicken12": "q13-치킨",
+		"board12": "q14-게시판", "rainbow12": "q15-무지개", "opendoor12": "q16-열어둔문", "friday12": "q17-금요일", "sign12": "q18-안내소"}
+	await _pump12(out, shots)
+	await _skip()
+	print("12-2 뒤: 구역 %s, 단계 %s, 문 %s, 국장 떠남 %s, 갑옷 %s, 검 %s, 짐 %s, 목표 [%s]" % [area_id, Story.step(self), flags.get("c12_door", false), flags.get("c12_gone", false),
+		Shop.gear(self)["armor"], Shop.gear(self)["weapon"], str(items.keys()), Story.objective(self).replace("\n", " / ")])
+	await _shot(out, "q03-문앞")
+	for who: String in Story12.FIRST + [Story12.LAST]:
+		var found := false
+		for x: Node2D in npcs:
+			if x.who == who:
+				found = true
+				var at := _near11(x.position)
+				if at == Vector2.INF:
+					print("  !! %s 둘레에 설 곳이 없음 %s" % [who, x.position])
+					at = x.position + Vector2(0, 30)
+				player.position = at
+				talk_to(x)
+				break
+		if not found:
+			print("  !! 줄에 %s 없음" % who)
+		await _pump11()
+		await _wait(0.3)
+		if who == "한결":
+			await _shot(out, "q05-줄")
+	print("줄 처리: %d / %d, 구 반장 %s, 짐 %s, 검 %s, 목표 [%s]" % [Story12.first_done(self), Story12.FIRST.size(), flags.get("q12_구 반장", false), str(items.keys()), Shop.gear(self)["weapon"], Story.objective(self).replace("\n", " / ")])
+	for id: String in Story12.ORDER:
+		for x: Node2D in npcs:
+			if x.who == Story12.MATES[id][0]:
+				var at := _near11(x.position)
+				if at == Vector2.INF:
+					print("  !! %s 둘레에 설 곳이 없음" % id)
+					at = x.position + Vector2(0, 30)
+				player.position = at
+				talk_to(x)
+				break
+		await _pump11()
+		await _wait(0.2)
+	print("동료 이야기 %d / 7" % Story12.talked(self))
+	await _shot(out, "q06-동료끝")
+	for x: Node2D in npcs:
+		if x.who == "내 창구":
+			player.position = _near11(x.position) if _near11(x.position) != Vector2.INF else x.position + Vector2(0, 30)
+			talk_to(x)
+	var n := 0
+	while n < 900 and (_choice12 == null or not is_instance_valid(_choice12)):
+		if box.active:
+			_press("interact")
+		await _wait(0.08)
+		n += 1
+		if _form8 != null and is_instance_valid(_form8) and _form8._lines.size() >= 5 and not flags.has("_q07"):
+			flags["_q07"] = true
+			await _shot(out, "q07-철수낭독")
+	await _wait(0.4)
+	await _shot(out, "q08-고르기")
+	print("고르기: 칸 %s" % str(choice12_options().map(func(o: Array) -> String: return o[0])))
+	var keep_flags: Dictionary = flags.duplicate(true)
+	var keep_items: Dictionary = items.duplicate(true)
+	for e: String in ["a", "b", "c"]:
+		if e != "a":
+			flags = keep_flags.duplicate(true)
+			items = keep_items.duplicate(true)
+			_end12 = ""
+			refresh_cast(false)
+			load_area("archive12")
+			player.position = Story12.START
+			_show_choice12()
+			await _wait(0.3)
+		pick12(e)
+		await _pump12(out, shots, 3000)
+		var m := 0
+		while m < 300 and not flags.get("c12_done", false):
+			await _wait(0.1)
+			m += 1
+		await _wait(0.5)
+		await _shot(out, "q19-끝" + e)
+		print("엔딩 %s: 끝 %s, 이름 [%s], 단계 %s, 구역 %s, 같이 %s, 밤 %s" % [e, flags.get("c12_done", false), _end12, Story.step(self), area_id,
+			str(party.map(func(c: Node2D) -> String: return c.id)), _night != null and _night.visible])
+	print("이야기12 끝")

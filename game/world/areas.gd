@@ -645,6 +645,18 @@ static func all() -> Dictionary:
 			],
 			"npcs": [],
 		},
+		"archive12": {
+			"name": "문서고 · 맨 안쪽 문 앞",
+			"bg": "res://art/bg/archive.png",
+			"walk": "res://art/bg/archive_walk.png",
+			"armed": false,
+			"start": Vector2(1540, 1000),
+			"chimneys": [], "lamps": [],
+			"spots": {"door": Vector2(1676, 985), "desk": Vector2(1480, 985)},
+			"monsters": [],
+			"exits": [],
+			"npcs": [],
+		},
 		"office11": {
 			"name": "국장실",
 			"bg": "res://art/bg/office8.png",
