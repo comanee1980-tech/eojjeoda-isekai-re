@@ -8829,7 +8829,7 @@ func _on_page12(p: Dictionary) -> void:
 		if _form8 != null and is_instance_valid(_form8):
 			_form8.add("전출 / 잔류 / 보류")
 	# 12-5a·12-5c
-	elif t.begins_with("막차"):
+	elif t.begins_with("막차") and not "답장을 쓴다" in t:     # 출퇴근 엔딩의 "막차. 종점. … 답장을 쓴다."는 단체방부터
 		_hide_form8()
 		_set_pic12("res://art/bg/subway.png")
 	elif t.begins_with("빈집"):
