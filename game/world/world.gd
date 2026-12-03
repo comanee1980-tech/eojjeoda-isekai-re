@@ -8785,14 +8785,19 @@ func _on_page12(p: Dictionary) -> void:
 			hud.show_phone({"notes": [{"from": "팀 단체방 · 답장 보냄", "lines": _phone_wrap(t)}]})   # 답장만(길어서 대화창에 가리지 않게)
 		elif p["who"] == "" and t.begins_with("\"산재 처리 신청서"):
 			if _form8 == null or not is_instance_valid(_form8):
-				_show_form8("산재 처리 신청서", "print")
-				_form8.add(t)
+				_show_form8("산재 처리 신청서", "print")     # 이 줄은 _on_page8이 종이 위에 적는다
+		elif p["who"] == "나" and t.begins_with("접수했습니다. 그리고 승인합니다") and _form8 != null and is_instance_valid(_form8):
+			_form8.add("신청인: 촌장 (엘름하임)")
+			_form8.add("내용: 밭에서 일하다 허리를 삐끗함")
+			_form8.add("승인 사유: 일하다 다쳤음. 누가 책임져야 함.")
 		return
 	# 12-1
 	if "볼펜으로 먼저 쓴다" in t:
 		_show_form8("전출 신청서 · 윤정호 · 승인 칸", "print")
 	elif t.begins_with("쿵"):
 		_shake(1.6)
+		if _form8 != null and is_instance_valid(_form8) and "산재" in str(_form8.title):
+			_form8.add("처리 완료.")
 	elif t.begins_with("문서고 전체가 울린다"):
 		_shake(2.0)
 	elif t.begins_with("광장의 호명판"):
@@ -8862,6 +8867,14 @@ func _on_page12(p: Dictionary) -> void:
 func _pump12(out: String, shots: Dictionary, limit: int = 1500) -> void:
 	var n := 0
 	while n < limit and (box.active or player.frozen) and (_choice12 == null or not is_instance_valid(_choice12)):
+		if _form8 != null and is_instance_valid(_form8) and "산재" in str(_form8.title) and not flags.has("_s_form" + str(flags.get("ending", ""))):
+			flags["_s_form" + str(flags.get("ending", ""))] = true
+			await _wait(0.4)
+			await _shot(out, "q-산재" + str(flags.get("ending", "")))
+		if _form8 != null and is_instance_valid(_form8) and "산재" in str(_form8.title) and _form8._lines.size() >= 5 and not flags.has("_s_form2" + str(flags.get("ending", ""))):
+			flags["_s_form2" + str(flags.get("ending", ""))] = true
+			await _wait(0.5)
+			await _shot(out, "q-산재승인" + str(flags.get("ending", "")))
 		if hud.phone_open() and box.active and box._i < box._pages.size() and str(box._pages[box._i].get("who", "")) == "나 (단체방)" and not flags.has("_s_reply" + str(flags.get("ending", ""))):
 			flags["_s_reply" + str(flags.get("ending", ""))] = true
 			await _wait(0.5)                      # 답장이 써지는 동안(넘기지 않고)
