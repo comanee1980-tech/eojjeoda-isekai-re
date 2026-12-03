@@ -67,6 +67,7 @@ COPY = [
     ("art/staple/staple_*.png", "staple"),
     ("art/silver/silver_*.png", "monster"),          # 8장
     ("art/gukjang/gukjang_*.png", "gukjang"),
+    ("art/gyeoksik/gyeoksik_*.png", "gyeoksik"),     # 10장
 ]
 MAPS = {"마을": "town", "서쪽들판": "west", "북쪽들판": "north", "동쪽들판": "east",
         "모렐마을": "morel", "동쪽숲": "forest", "남쪽골짜기": "valley", "버섯둥지": "shroomnest",
@@ -74,7 +75,8 @@ MAPS = {"마을": "town", "서쪽들판": "west", "북쪽들판": "north", "동�
         "테르멘마을": "termen", "눈사람벌판": "snowfield", "펭귄빙판": "penguinice", "박쥐얼음언덕": "bathill", "설인둥지": "yetinest", "얼음동굴": "icecave",
         "네벨나루터": "nebel", "안개호숫길": "fogroad", "꽃게모래톱": "sandbar", "도깨비불늪": "wispmarsh", "가라앉은신전": "temple", "뭉게둥지": "fognest",
         "대기소기슭": "waitshore", "기다림마을": "waitvil", "알싸풀밭": "garlic", "동쪽가도": "highway", "검문소": "checkpoint",
-        "왕도": "capital", "민원동": "hall", "문서고": "archive", "국장실": "office8"}
+        "왕도": "capital", "민원동": "hall", "문서고": "archive", "국장실": "office8",
+        "왕궁뜰": "palace", "초상화복도": "palhall", "루루의방": "luluroom"}
 NAMES = {"걷기": "walk", "베기1타": "slash1", "베기2타": "slash2", "베기3타": "slash3", "찌르기": "thrust", "구르기": "roll",
          "회전베기": "spin", "대지가르기": "slam", "숨쉬기": "breath", "쓰기": "write", "서기": "idle", "기타": "misc", "몸짓": "gesture",
          "맨손걷기": "walk_unarmed", "맨손서기": "idle_unarmed", "맨손기타": "misc_unarmed", "맨손몸짓": "gesture_unarmed"}
@@ -106,7 +108,8 @@ def main():
     for one in ("office", "subway", "ice_mural", "onsen_night", "royal_towers", "boat_sunset", "bonfire_night", "ledger_hall", "capital_near",
                 "exam_room", "guards_kneel", "elevator_down", "contract_scroll",
                 "director_room", "retire_envelope", "meadow_alone", "gold_paper",
-                "inn_lying", "inn_meal", "well_dusk", "tie_mirror", "yetinest_wall9"):               # 한 장짜리 배경(첫 장면)
+                "inn_lying", "inn_meal", "well_dusk", "tie_mirror", "yetinest_wall9",
+                "lulu_room10", "royals10", "sign10", "books10", "tower10", "torches10"):               # 한 장짜리 배경(첫 장면)
         if os.path.exists(f"art/bg/{one}.png"):
             shutil.copy2(f"art/bg/{one}.png", f"game/art/bg/{one}.png")
             n += 1

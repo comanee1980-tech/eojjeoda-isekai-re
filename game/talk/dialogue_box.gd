@@ -19,6 +19,8 @@ const PORTRAITS5 := {"꾸벅": 0, "뱃사공 노젓개": 1, "등대지기 할멈
 ## 6장 사람들: 여섯째 얼굴 판(portrait_08)
 const PORTRAITS6 := {"구 반장": 0, "황 사장": 1, "한결": 2, "택배 기사": 3, "검문소장 인주": 4, "넥타이 맨 남자": 5, "작업복 입은 여자": 6, "앞치마 두른 노인": 7, "서류 골렘": 8}
 const PORTRAITS8 := {"국장": 0}
+## 10장 사람들: 열한째 얼굴 판(portrait_11)
+const PORTRAITS10 := {"국왕": 0, "왕비": 1}
 const PORTRAITS7 := {"창구 직원": 0, "창구 대리 스테이플": 1, "근위대장 격식": 2, "근위병": 3, "빵집 주인": 4, "왕도 여관 주인": 5, "왕도 상인": 6, "번호표 할아버지": 7, "공원 아가씨": 8}
 const PORTRAITS3 := {"나나": 0, "족장 꼬불수염": 1, "모래점 할멈": 2, "낙타 터벅이": 3, "천막 여관 주인": 4, "오아시스 상인": 5, "냥라오": 6, "모래거북 대왕": 7}
 
@@ -41,6 +43,7 @@ var _faces5: Texture2D
 var _faces6: Texture2D
 var _faces7: Texture2D
 var _faces8: Texture2D
+var _faces10: Texture2D
 
 
 func _ready() -> void:
@@ -54,6 +57,7 @@ func _ready() -> void:
 	_faces6 = load("res://art/portrait/portrait_08.png") if ResourceLoader.exists("res://art/portrait/portrait_08.png") else null
 	_faces7 = load("res://art/portrait/portrait_09.png") if ResourceLoader.exists("res://art/portrait/portrait_09.png") else null
 	_faces8 = load("res://art/portrait/portrait_10.png") if ResourceLoader.exists("res://art/portrait/portrait_10.png") else null
+	_faces10 = load("res://art/portrait/portrait_11.png") if ResourceLoader.exists("res://art/portrait/portrait_11.png") else null
 
 	_panel = Panel.new()
 	_panel.position = Vector2(16, 262)
@@ -187,10 +191,10 @@ func _show_page() -> void:
 			_name.text = p["who"]
 			_text.add_theme_color_override("font_color", Color.WHITE)
 	var who: String = "나" if p["kind"] == "inner" else p["who"]
-	if PORTRAITS.has(who) or PORTRAITS2.has(who) or PORTRAITS3.has(who) or (PORTRAITS4.has(who) and _faces4 != null) or (PORTRAITS5.has(who) and _faces5 != null) or (PORTRAITS6.has(who) and _faces6 != null) or (PORTRAITS7.has(who) and _faces7 != null) or (PORTRAITS8.has(who) and _faces8 != null):
+	if PORTRAITS.has(who) or PORTRAITS2.has(who) or PORTRAITS3.has(who) or (PORTRAITS4.has(who) and _faces4 != null) or (PORTRAITS5.has(who) and _faces5 != null) or (PORTRAITS6.has(who) and _faces6 != null) or (PORTRAITS7.has(who) and _faces7 != null) or (PORTRAITS8.has(who) and _faces8 != null) or (PORTRAITS10.has(who) and _faces10 != null):
 		var n: int = 0
 		var at := AtlasTexture.new()
-		for pair: Array in [[PORTRAITS, _faces], [PORTRAITS2, _faces2], [PORTRAITS3, _faces3], [PORTRAITS4, _faces4], [PORTRAITS5, _faces5], [PORTRAITS6, _faces6], [PORTRAITS7, _faces7], [PORTRAITS8, _faces8]]:
+		for pair: Array in [[PORTRAITS, _faces], [PORTRAITS2, _faces2], [PORTRAITS3, _faces3], [PORTRAITS4, _faces4], [PORTRAITS5, _faces5], [PORTRAITS6, _faces6], [PORTRAITS7, _faces7], [PORTRAITS8, _faces8], [PORTRAITS10, _faces10]]:
 			if (pair[0] as Dictionary).has(who):
 				n = pair[0][who]
 				at.atlas = pair[1]

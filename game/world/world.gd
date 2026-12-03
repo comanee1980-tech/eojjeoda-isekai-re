@@ -23,6 +23,9 @@ const Injoo := preload("res://battle/boss_injoo.gd")
 const Story7 := preload("res://world/story7.gd")
 const Story8 := preload("res://world/story8.gd")
 const Story9 := preload("res://world/story9.gd")
+const Story10 := preload("res://world/story10.gd")
+const Gyeoksik := preload("res://battle/boss_gyeoksik.gd")
+const PalaceGuard := preload("res://world/palace_guard.gd")
 const Staple := preload("res://battle/boss_staple.gd")
 const Octo := preload("res://battle/boss_octo.gd")
 const FogKing := preload("res://battle/boss_fogking.gd")
@@ -128,6 +131,7 @@ func _ready() -> void:
 	chapter["scenes"].append_array(Util.read_json("res://data/ch07.json")["scenes"])
 	chapter["scenes"].append_array(Util.read_json("res://data/ch08.json")["scenes"])
 	chapter["scenes"].append_array(Util.read_json("res://data/ch09.json")["scenes"])
+	chapter["scenes"].append_array(Util.read_json("res://data/ch10.json")["scenes"])
 	_areas = Areas.all()
 	var args := OS.get_cmdline_user_args()
 	_test = "--test" in args
@@ -404,7 +408,7 @@ func _ready() -> void:
 
 	var start_area := "town"
 	var start_pos := Vector2.INF
-	var story_run := "--story" in args or "--play" in args or "--story2" in args or "--story3" in args or "--story4" in args or "--story5" in args or "--story6" in args or "--story7" in args or "--story8" in args or "--story9" in args or "".join(args).contains("--clip=")
+	var story_run := "--story" in args or "--play" in args or "--story2" in args or "--story3" in args or "--story4" in args or "--story5" in args or "--story6" in args or "--story7" in args or "--story8" in args or "--story9" in args or "--story10" in args or "".join(args).contains("--clip=")
 	if _test:
 		flags = {"step": "free", "chulsu": true, "bonggu": true}    # 시험: 이야기와 상관없이 다 열어 둔다
 		player.learned = {"spin": true, "thrust": true, "slam": true}
@@ -428,6 +432,8 @@ func _ready() -> void:
 				_open_ch8()                         # 8장 전에 7장을 끝낸 저장: 승강기가 문서고로 내려간다
 			if flags.get("c8_done", false) and flags.get("step", "") == "c8_end":
 				_ch9_pending = true                 # 9장 전에 8장을 끝낸 저장: 여관 「꿀잠」에서 깨어난다
+			if flags.get("c9_done", false) and flags.get("step", "") == "c9_end":
+				_ch10_pending = true                # 10장 전에 9장을 끝낸 저장: 사흘 걸어 왕도의 밤
 			player.exp = int(s.get("exp", 0))
 			player.learned = s.get("learned", {})
 			gold = int(s.get("gold", 0))
@@ -546,6 +552,25 @@ func _ready() -> void:
 		player.hp = player.max_hp
 		start_area = "west"
 		start_pos = Vector2(560, 540)
+	if "--story10" in args:
+		# 10장 시험: 9장을 끝낸 상태(엘름하임, 동료 여섯 + 뭉게, 나무 검, 새벽빛 갑옷, Lv 23)
+		flags = {"step": "c9_end", "c9_done": true, "c8_done": true, "c7_done": true, "lulu": false, "lulu_left": true, "chulsu": true, "bonggu": true, "minari": true,
+			"nana": true, "dolsoe": true, "kkubeok": true, "bench": ["minari", "nana", "dolsoe"],
+			"join_lv_chulsu": 1, "join_lv_bonggu": 2, "join_lv_minari": 6, "join_lv_nana": 9, "join_lv_dolsoe": 13, "join_lv_kkubeok": 16, "join_lv_lulu": 4,
+			"bridge": true, "boss_kingslime": true, "boss_shroomking": true, "mushroom_gone": true, "stamp_morel": true, "stamp_oasis": true,
+			"stamp_termen": true, "stamp_nebel": true,
+			"boss_catboss": true, "boss_turtle": true, "sandstorm_gone": true, "c3_done": true, "boss_golem": true, "boss_yeti": true, "dawn_armor": true,
+			"termen_warm": true, "yeti_door": true, "c4_done": true, "boss_octo": true, "dawn_sword": true, "boss_fogking": true, "fog_gone": true,
+			"c5_done": true, "mungge": true, "kku_wake": 3, "pen": true, "boss_injoo": true, "c6_done": true, "c7_gate": true, "boss_staple": true,
+			"no_sword": false, "wood_sword": true, "phone_dead": true, "pet9": [0, 1, 2, 3, 4, 5],
+			"gear": {"weapon": "woodsword", "armor": "dawn"}, "owned": ["sword", "suit", "sword3", "desert", "sword4", "dawn", "dawnsword", "woodsword"]}
+		items = {"pot": 8, "pen": 1, "lunch": 1, "lid": 1, "parcel": 1, "flag": 1, "files": 1, "ledger": 1, "woodsword": 1}
+		gold = 2300
+		player.learned = {"spin": true, "thrust": true, "slam": true}
+		player.set_level(23)
+		player.hp = player.max_hp
+		start_area = "town"
+		start_pos = Vector2(540, 530)
 	if "".join(args).contains("--clip=") and not "--clip=intro" in args:
 		flags["step"] = "free"         # 매드무비 장면: 첫 장면(사무실)을 건너뛴다
 	if not flags.has("step"):
@@ -556,6 +581,8 @@ func _ready() -> void:
 		start_intro()
 	if _ch9_pending and not _test:
 		_start_ch9.call_deferred()
+	if _ch10_pending and not _test:
+		_start_ch10.call_deferred()
 
 	var clip_on := false
 	for a_: String in args:
@@ -595,6 +622,9 @@ func _ready() -> void:
 	elif "--story9" in args:
 		_test = true
 		_run_story9()
+	elif "--story10" in args:
+		_test = true
+		_run_story10()
 	elif story_run:
 		_test = true
 		_run_story()
@@ -700,6 +730,17 @@ func load_area(id: String, at: Vector2 = Vector2.INF, face: int = -1) -> void:
 		boss.half.connect(func() -> void: _say6(boss, "검문소장 인주/체력이 절반"))
 		boss.used.connect(_on_boss6_used)
 		monsters.append(boss)
+	elif not _boss_info.is_empty() and not flags.get(_boss_info["flag"], false) and _boss_info["kind"] == "gyeoksik":
+		boss = Gyeoksik.new()
+		_actors.add_child(boss)
+		boss.setup(_boss_info["pos"])
+		boss.target = player
+		boss.can_walk = func(q: Vector2) -> bool: return player.can_stand(q)
+		boss.summon = spawn_monster
+		boss.defeated.connect(_on_boss_defeated)
+		boss.half.connect(func() -> void: _say_lines10(_lines10_from("체력이 절반") + (_lines10_from("맞힘") if _party_has("bonggu") != null else [])))
+		boss.used.connect(_on_boss10_used)
+		monsters.append(boss)
 	elif not _boss_info.is_empty() and not flags.get(_boss_info["flag"], false) and _boss_info["kind"] == "staple":
 		boss = Staple.new()
 		_actors.add_child(boss)
@@ -795,6 +836,7 @@ func load_area(id: String, at: Vector2 = Vector2.INF, face: int = -1) -> void:
 	_petition9_enter()
 	_road9_enter()
 	_place_props9()
+	_ch10_enter()
 
 
 ## 막힌 곳 그림을 지금 구역의 지도로 다시 만든다.
@@ -1869,6 +1911,8 @@ func _on_boss_defeated(_kind: String) -> void:
 		_after_talk = func() -> void: _ledger_hall()
 	elif _kind == "staple":
 		_after_talk = func() -> void: _guards_arrive()
+	elif _kind == "gyeoksik":
+		_after_talk = func() -> void: _sign10()
 	elif _kind == "yeti":
 		_after_talk = func() -> void:
 			player.frozen = true
@@ -1903,7 +1947,7 @@ const EXP := {"slime": 4, "rat": 5, "bee": 5, "kingslime": 60, "poison": 8, "roa
 	"snow": 18, "penguin": 17, "icebat": 17, "golem": 700, "yeti": 900,
 	"lakeslime": 26, "crab": 28, "wisp": 27, "fogclone": 0, "octo": 1100, "fogking": 1500,
 	"boar": 34, "paper": 40, "injoo": 2000,
-	"ticket": 44, "mimic": 48, "stack": 0, "staple": 2500, "silver": 6}
+	"ticket": 44, "mimic": 48, "stack": 0, "staple": 2500, "silver": 6, "gyeoksik": 2800}
 
 
 func gain_exp(n: int) -> void:
@@ -2055,6 +2099,7 @@ func _process(_delta: float) -> void:
 	_auto_skills(_delta)
 	_ch6_tick(_delta)
 	_ch7_tick(_delta)
+	_ch10_tick()
 	_ch8_tick(_delta)
 	_check_balls()
 	_fog_follow()
@@ -4693,6 +4738,7 @@ func _on_page2(p: Dictionary) -> void:
 	_on_page6(p)
 	_on_page7(p)
 	_on_page9(p)
+	_on_page10(p)
 	_on_page8(p)
 	if _papers != null and is_instance_valid(_papers) and p["kind"] != "stage":
 		var tx: String = p["text"]
@@ -6654,6 +6700,8 @@ func _chapter9_end() -> void:
 	await _fade_to(0.0, 0.8)
 	player.frozen = false
 	_save()
+	if not _test:
+		_start_ch10()
 
 
 ## 9장 대본의 연출 줄
@@ -6927,3 +6975,539 @@ class IntroActor extends Sprite2D:
 
 	func _put(row: int, col: int) -> void:
 		region_rect = Rect2(col * 96, row * 96, 96, 96)
+
+
+# ------------------------------------------------------------------ 10장: 공주 퇴사
+const CAP10_START := Vector2(620, 210)      ## 왕도 밤, 왕궁 담장 밖 골목(덩굴 구멍 앞)
+const PALACE10_IN := Vector2(110, 540)      ## 왕궁 뜰, 덩굴 구멍 안쪽
+const PORTRAIT10 := Vector2(1540, 520)      ## 초상화 복도 맨 끝, 어린 루루 초상화 앞
+const ROOM10_FIGHT := Vector2(960, 640)     ## 루루의 방 가운데 깔개
+## 왕궁 뜰 근위병 셋이 오가는 점들
+const GUARDS10 := [
+	[Vector2(420, 560), Vector2(800, 560)],
+	[Vector2(1150, 545), Vector2(1650, 545)],
+	[Vector2(1120, 650), Vector2(1120, 940)]]
+var _pic10: Control
+var _guards10: Array = []
+var _ch10_pending := false               ## 9장을 끝낸 저장을 불러왔다 → 10-1부터
+var _frozen10: Array = []                ## 예법 낭독에 굳은 동료
+var _lulu10_said := false
+
+
+## 9장 끝 → 10-1: 사흘을 걸어 왕도. 밤, 왕궁 담장 밖 골목
+func _start_ch10() -> void:
+	player.frozen = true
+	await _fade_to(1.0, 0.8)
+	Story10.set_step(self, "c10_sneak")
+	flags["mungge"] = true
+	_update_mungge()
+	# 잠입: 나나가 앞장서고 돌쇠가 방패, 철수가 같이 간다
+	for id: String in ["chulsu", "bonggu", "minari", "nana", "dolsoe", "kkubeok"]:
+		flags[id] = true
+	flags["bench"] = ["bonggu", "minari", "kkubeok"]
+	refresh_cast()
+	load_area("capital")
+	player.position = CAP10_START
+	player.facing = 6
+	_cam.reset_smoothing()
+	for c: Node2D in party:
+		c.snap_to_leader()
+	player.frozen = true
+	await _fade_to(0.0, 1.0)
+	_after_talk = func() -> void:
+		player.frozen = false
+		_save()
+	box.play(find_block("10-1", ""))
+
+
+## 구역에 들 때(load_area 끝)
+func _ch10_enter() -> void:
+	for g: Node2D in _guards10:
+		if is_instance_valid(g):
+			g.queue_free()
+	_guards10.clear()
+	if not Story10.active(self):
+		return
+	if area_id in Story10.NIGHT and not flags.get("c10_done", false):
+		set_night(true)
+	var s := Story10.step(self)
+	if area_id == "palace" and s == "c10_sneak":
+		for pts: Array in GUARDS10:
+			var g: Node2D = PalaceGuard.new()
+			_actors.add_child(g)
+			g.setup(pts, player)
+			g.spotted.connect(_guard10_spotted)
+			_guards10.append(g)
+		if not flags.get("c10_in", false):
+			flags["c10_in"] = true
+			if not flags.get("tip_sneak", false):
+				flags["tip_sneak"] = true
+				hud.show_tip("왕궁 잠입", "근위병 앞의 옅은 부채꼴이 보는 곳입니다. 들어가지 말고 돌아가세요.\n가까이서 뛰면 발소리에 돌아봅니다. 옆문은 오른쪽 끝.")
+			get_tree().create_timer(1.0).timeout.connect(func() -> void: _bubble_lines(find_block("10-1", "담장 안")))
+	if area_id == "palhall" and s == "c10_sneak":
+		Story10.set_step(self, "c10_hall")
+		get_tree().create_timer(0.8).timeout.connect(func() -> void: _bubble_lines(find_block("10-1", "왕궁 복도").slice(0, 3)))
+	if area_id == "luluroom" and s == "c10_hall" and not _test:
+		_room10.call_deferred()
+
+
+## 매 순간: 복도 끝 어린 루루 초상화
+func _ch10_tick() -> void:
+	if area_id != "palhall" or flags.get("c10_portrait", false) or box.active or player.frozen:
+		return
+	if player.position.distance_to(PORTRAIT10) < 130.0:
+		flags["c10_portrait"] = true
+		var ls: Array = find_block("10-1", "왕궁 복도")
+		_bubble_lines(ls.slice(3))
+		for l: Dictionary in ls:
+			if l["t"] == "stage":
+				_float_text("맨 끝 초상화. 어린 루루. 창밖을 보고 있다.", PORTRAIT10 + Vector2(-150, -120), Color(1, 0.95, 0.8))
+
+
+## 근위병에게 들켰다
+func _guard10_spotted(g: Node2D) -> void:
+	if box.active or player.frozen or _moving_area:
+		return
+	if not flags.get("c10_caught", false):
+		# 처음: 연명 민원서를 펴 든다. 이 근위병은 규정을 읽고 비켜선다
+		flags["c10_caught"] = true
+		g.calm = 99999.0
+		player.frozen = true
+		_after_talk = func() -> void:
+			_hide_form8()
+			player.frozen = false
+		box.play(find_block("10-1", "근위병에게 들켰을 때"))
+		return
+	# 그다음부터: 재접수 중이라 반려는 못 하지만 밖으로 내보낸다
+	player.frozen = true
+	_bubble(g, "정지! …재접수 중? 그래도 밤에는 안 된다. 나가라!")
+	await _wait(1.2)
+	await _fade_to(1.0, 0.4)
+	player.position = PALACE10_IN
+	_cam.reset_smoothing()
+	for c: Node2D in party:
+		c.snap_to_leader()
+	for x: Node2D in _guards10:
+		if is_instance_valid(x):
+			x.calm = max(x.calm, 2.0)
+	await _fade_to(0.0, 0.4)
+	player.frozen = false
+
+
+## 10-2·10-3: 루루의 방. 한 장 그림 둘
+func _room10() -> void:
+	player.frozen = true
+	await _fade_to(1.0, 0.6)
+	Story10.set_step(self, "c10_room")
+	_pic10 = _cover_pic("res://art/bg/lulu_room10.png")
+	await _fade_to(0.0, 0.8)
+	_after_talk = func() -> void: _royals10()
+	box.play(scene_lines("10-2"))
+
+
+func _royals10() -> void:
+	player.frozen = true
+	if _pic10 != null and is_instance_valid(_pic10) and ResourceLoader.exists("res://art/bg/royals10.png"):
+		(_pic10 as TextureRect).texture = load("res://art/bg/royals10.png")
+	_after_talk = func() -> void: _boss10_ready()
+	box.play(scene_lines("10-3"))
+
+
+## 10-4 앞: 그림을 걷고 방 가운데로. 보스 자리에 들어서면 싸움이 시작된다
+func _boss10_ready() -> void:
+	player.frozen = true
+	await _fade_to(1.0, 0.5)
+	_drop_pic10()
+	Story10.set_step(self, "c10_boss")
+	player.position = ROOM10_FIGHT
+	player.facing = 2
+	_cam.reset_smoothing()
+	for c: Node2D in party:
+		c.snap_to_leader()
+	await _fade_to(0.0, 0.6)
+	player.frozen = false
+	_save()
+
+
+func _drop_pic10() -> void:
+	if _pic10 != null and is_instance_valid(_pic10):
+		_pic10.queue_free()
+	_pic10 = null
+
+
+func _set_pic10(path: String) -> void:
+	if _pic10 != null and is_instance_valid(_pic10) and ResourceLoader.exists(path):
+		(_pic10 as TextureRect).texture = load(path)
+
+
+func _lulu10() -> Node2D:
+	for x: Node2D in npcs:
+		if x.who == "루루":
+			return x
+	return null
+
+
+func _say_line10(l: Dictionary) -> void:
+	if l.get("t", "") != "say":
+		return
+	var who: String = l.get("who", "")
+	if who == "근위대장 격식" and boss != null and is_instance_valid(boss):
+		_bubble(boss, l["text"])
+		return
+	if who == "루루" and _lulu10() != null:
+		_bubble(_lulu10(), l["text"])
+		return
+	_say_line6(l)
+
+
+func _say_lines10(lines: Array) -> void:
+	var k := 0
+	var at := area_id
+	for l: Dictionary in lines:
+		if l.get("t", "") != "say":
+			continue
+		var line: Dictionary = l
+		get_tree().create_timer(0.2 + k * 2.2).timeout.connect(func() -> void:
+			if area_id == at and not box.active:
+				_say_line10(line))
+		k += 1
+
+
+## 10-4 "싸우는 중"에서 cond가 붙은 줄부터 다음 cond 앞까지
+func _lines10_from(cond: String) -> Array:
+	var out: Array = []
+	var on := false
+	for l: Dictionary in find_block("10-4", "싸우는 중"):
+		if l.has("cond"):
+			if on:
+				break
+			on = l["cond"] == cond
+		if on:
+			out.append(l)
+	return out
+
+
+## 격식이 무언가를 했다
+func _on_boss10_used(what: String) -> void:
+	if boss == null or not is_instance_valid(boss):
+		return
+	match what:
+		"charge":
+			if not _said.has("10/charge"):
+				_said["10/charge"] = true
+				_say_lines10(_lines10_from("방패 돌진"))
+			var d: Node2D = _party_has("dolsoe")
+			if d != null and d.state != "dead":
+				get_tree().create_timer(0.22).timeout.connect(func() -> void:
+					if boss != null and is_instance_valid(boss) and boss.state == "charge":
+						boss.stop_charge())
+		"stopped":
+			_ring_fx(boss.global_position, 60.0, Color(1, 0.95, 0.7))
+			_float_text("돌쇠가 받아 냈다! · 지금이다", boss.global_position + Vector2(-70, -180), Color(1, 1, 0.6))
+			if not _said.has("10/stopped"):
+				_said["10/stopped"] = true
+				_say_lines10(_lines10_from("받아 냄") + _lines10_from("자세를 고침"))
+			elif _party_has("chulsu") != null and not _said.has("10/chulsu"):
+				_said["10/chulsu"] = true
+				_say_lines10(_lines10_from("침"))
+		"recite":
+			_recite10()
+		"block":
+			_float_text("방패에 막혔다 · 옆이나 뒤로", boss.global_position + Vector2(-70, -180), Color(0.85, 0.9, 1.0))
+			if not flags.get("tip_shield10", false):
+				flags["tip_shield10"] = true
+				hud.show_tip("가문 방패", "격식이 보는 쪽(방패를 든 쪽)에서 친 것은 막힙니다. 옆이나 뒤로 돌아가 치세요.\n돌쇠가 같이 싸우면 방패 돌진을 받아 내고, 그동안은 방패가 내려갑니다.")
+
+
+## 예법 낭독: 일행이 굳는다. 조금 뒤 루루가 응원으로 푼다
+func _recite10() -> void:
+	player.add_fear(3.0)
+	_frozen10.clear()
+	for c: Node2D in party:
+		if c.state != "dead":
+			c.set_process(false)
+			c.modulate = Color(0.75, 0.82, 1.0)
+			_frozen10.append(c)
+	_float_text("예법 낭독! 몸이 굳는다", player.global_position + Vector2(-60, -90), Color(0.75, 0.85, 1.0))
+	if not _lulu10_said:
+		_say_lines10(_lines10_from("예법 낭독으로 일행을 굳힘").slice(0, 1))
+	get_tree().create_timer(1.8).timeout.connect(_cheer10)
+
+
+func _cheer10() -> void:
+	for c: Node2D in _frozen10:
+		if is_instance_valid(c):
+			c.modulate = Color.WHITE
+			c.set_process(c in party)
+	_frozen10.clear()
+	player.cure_fear(3.0)
+	var lu: Node2D = _lulu10()
+	if lu != null:
+		_ring_fx(lu.global_position, 50.0, Color(1, 0.8, 0.9))
+	_ring_fx(player.global_position, 40.0, Color(1, 0.8, 0.9))
+	if not _lulu10_said:
+		_lulu10_said = true
+		var ls: Array = _lines10_from("예법 낭독으로 일행을 굳힘").slice(1)
+		_say_lines10(ls)
+	elif lu != null:
+		_bubble(lu, ["짝짝짝! 우리 편 힘내라!", "제0조! 응원한다!", "굳지 마! 움직여!"][randi() % 3])
+
+
+## 10-4 끝 → 10-5: 계약서를 끝까지 읽는다
+func _sign10() -> void:
+	player.frozen = true
+	await _fade_to(1.0, 0.8)
+	Story10.set_step(self, "c10_sign")
+	_pic10 = _cover_pic("res://art/bg/sign10.png")
+	await _fade_to(0.0, 0.8)
+	_after_talk = func() -> void: _king10()
+	box.play(scene_lines("10-5"))
+
+
+## 10-5 끝에 루루가 돌아온다. 같이 싸우는 사람이 셋을 넘으면 맨 뒤가 쉰다
+func _join10(id: String) -> void:
+	flags[id] = true
+	flags.erase("lulu_left")
+	var bk: Array = _bench().filter(func(x: String) -> bool: return x != id)
+	var fs: Array = _joined().filter(func(c: Node2D) -> bool: return not c.id in bk and c.id != id)
+	if fs.size() >= 3:
+		bk.append(fs[fs.size() - 1].id)
+	flags["bench"] = bk
+	refresh_cast()
+
+
+## 10-6: 철수와 국왕
+func _king10() -> void:
+	player.frozen = true
+	_hide_form8()
+	Story10.set_step(self, "c10_king")
+	_set_pic10("res://art/bg/books10.png")
+	_after_talk = func() -> void: _close10()
+	box.play(scene_lines("10-6"))
+
+
+## 10-7: 영구 폐쇄. 국장의 방송("방송" 줄은 cond라 대화창이 건너뛰므로 되살린다)
+func _close10() -> void:
+	player.frozen = true
+	_hide_form8()
+	Story10.set_step(self, "c10_end")
+	_set_pic10("res://art/bg/tower10.png")
+	var lines: Array = []
+	for l: Dictionary in scene_lines("10-7"):
+		if "공주 퇴사. 끝" in String(l.get("text", "")):
+			continue
+		if l.get("cond", "") == "방송":
+			var m: Dictionary = l.duplicate()
+			m.erase("cond")
+			lines.append(m)
+		else:
+			lines.append(l)
+	_after_talk = func() -> void: _chapter10_end()
+	box.play(lines)
+
+
+func _chapter10_end() -> void:
+	flags["c10_done"] = true
+	player.frozen = true
+	_drop_pic10()
+	_hide_form8()
+	load_area("capital")
+	player.position = Vector2(1050, 200)
+	player.facing = 2
+	_cam.reset_smoothing()
+	for c: Node2D in party:
+		c.snap_to_leader()
+	_end_text.text = "10장. 공주 퇴사. 끝."
+	var tw := create_tween()
+	tw.tween_property(_end_text, "modulate:a", 1.0, 1.0)
+	tw.tween_interval(3.0)
+	tw.tween_property(_end_text, "modulate:a", 0.0, 1.4)
+	await tw.finished
+	await _fade_to(1.0, 0.8)
+	set_night(false)
+	await _fade_to(0.0, 0.8)
+	player.frozen = false
+	_save()
+
+
+## 10장 대본의 연출 줄
+func _on_page10(p: Dictionary) -> void:
+	if not Story10.active(self):
+		return
+	var t: String = p["text"]
+	if p["kind"] != "stage":
+		if p["who"] == "" and t.begins_with("\"제6조"):
+			_show_form8("계약서 · 금박 테두리에 접혀 있던 곳", "note")
+		elif p["who"] == "" and t.begins_with("\"해지. 루루디아"):
+			if _form8 == null or not is_instance_valid(_form8):
+				_show_form8("계약서 · 서명 칸", "note")
+			_shake(1.0)
+		elif p["who"] == "" and t.begins_with("루루가 돌아왔다"):
+			_float_text("루루가 돌아왔다!", player.global_position + Vector2(-40, -96), Color(1, 0.85, 0.9))
+		elif p["who"] == "" and t.begins_with("\"삭제. 사유"):
+			if _form8 == null or not is_instance_valid(_form8):
+				_show_form8("아홉 번째 권 · 규정 사본 제7조", "print")
+		elif p["who"] == "" and t.begins_with("\"접수 마감"):
+			_shake(1.5)
+		return
+	# 10-1
+	if "근위병이 도장 달린 창을 내지른다" in t:
+		_show_form8("연명 민원서 · 재접수 중", "note")
+		_shake(0.8)
+	# 10-4
+	elif "돌쇠가 손을 내민다" in t or "잡는다. 일어선다" in t:
+		if boss != null and is_instance_valid(boss):
+			boss.helped = true
+	# 10-5
+	elif "냥라오가 연기로 흩어진다" in t:
+		_hide_form8()
+	elif "루루가 진짜 왕관을 벗는다" in t:
+		_join10("lulu")
+	elif "고양이 발자국에서 연기가" in t or "종이에 찍는다. 꾹" in t:
+		_shake(0.8)
+	# 10-6
+	elif "제7조에 줄을 긋는다" in t:
+		_show_form8("아홉 번째 권 · 규정 사본 제7조", "print")
+	# 10-7
+	elif "창밖이 붉어진다" in t:
+		_shake(1.0)
+	elif t.begins_with("종소리"):
+		_shake(1.5)
+	elif "붉은 띠가 저절로 감긴다" in t:
+		_shake(2.0)
+	elif t.begins_with("성문. 열린다"):
+		_set_pic10("res://art/bg/torches10.png")
+
+
+## "-- --story10": 10장을 처음부터 끝까지 혼자 진행한다(구역은 load_area로 건너뛴다).
+func _run_story10() -> void:
+	var out := ProjectSettings.globalize_path("res://").path_join("../_shots")
+	await _wait(0.6)
+	_start_ch10()
+	await _wait(1.0)
+	var n := 0
+	while n < 600 and (box.active or player.frozen):
+		if box.active:
+			_press("interact")
+		await _wait(0.08)
+		n += 1
+	await _skip()
+	print("10-1 앞 뒤: 구역 %s, 자리 %s 설 수 있음 %s, 단계 %s, 밤 %s, 같이 %s, 쉬는 %s, 목표 [%s]" % [area_id, player.position.round(), player.can_stand(player.position), Story.step(self), _night != null and _night.visible, str(party.map(func(c: Node2D) -> String: return c.id)), str(_bench()), Story.objective(self).replace("\n", " / ")])
+	await _shot(out, "o01-왕도밤")
+	load_area("palace")
+	await _wait(1.5)
+	print("왕궁 뜰: 근위병 %d, 설 수 있음(들어온 곳) %s, 목표 [%s]" % [_guards10.size(), player.can_stand(player.position), Story.objective(self).replace("\n", " / ")])
+	for g: Node2D in _guards10:
+		for q: Vector2 in g.path:
+			if not player.can_stand(q):
+				print("  !! 근위병 길 %s 에 설 수 없음" % q)
+	await _shot(out, "o02-왕궁뜰")
+	_guard10_spotted(_guards10[0])
+	n = 0
+	while n < 400 and (box.active or player.frozen):
+		if box.active:
+			_press("interact")
+		await _wait(0.08)
+		n += 1
+		if _form8 != null and is_instance_valid(_form8) and not flags.has("_o3"):
+			flags["_o3"] = true
+			await _shot(out, "o03-재접수")
+	await _skip()
+	print("처음 들킴 뒤: 들킴 %s, 그 근위병 조용 %s" % [flags.get("c10_caught", false), _guards10[0].calm > 1000.0])
+	player.position = Vector2(700, 560)
+	_guard10_spotted(_guards10[1])
+	await _wait(2.6)
+	print("두 번째 들킴 뒤: 자리 %s (들어온 곳 %s)" % [player.position.round(), PALACE10_IN])
+	load_area("palhall")
+	await _wait(1.0)
+	print("복도: 단계 %s, 설 수 있음 %s" % [Story.step(self), player.can_stand(player.position)])
+	player.position = PORTRAIT10 + Vector2(0, 40)
+	print("  초상화 앞 설 수 있음 %s" % player.can_stand(player.position))
+	await _wait(1.0)
+	await _shot(out, "o04-초상화")
+	load_area("luluroom")
+	await _wait(0.5)
+	print("루루의 방: 설 수 있음 %s, 싸움 자리 %s, 보스 %s" % [player.can_stand(player.position), player.can_stand(ROOM10_FIGHT), boss.state if boss else "없음"])
+	_room10()
+	n = 0
+	while n < 2000 and Story.step(self) != "c10_boss":
+		if box.active:
+			_press("interact")
+		await _wait(0.08)
+		n += 1
+		if _pic10 != null and is_instance_valid(_pic10) and not flags.has("_o5"):
+			flags["_o5"] = true
+			await _wait(0.6)
+			await _shot(out, "o05-루루방")
+		if _pic10 != null and is_instance_valid(_pic10) and box.active and "국왕" in str(box._pages) and not flags.has("_o6"):
+			flags["_o6"] = true
+			await _wait(0.4)
+			await _shot(out, "o06-국왕왕비")
+	await _wait(1.5)
+	n = 0
+	while n < 400 and (box.active or boss.state == "sleep"):
+		if box.active:
+			_press("interact")
+		await _wait(0.08)
+		n += 1
+	print("10-4 시작: 보스 %s, 같이 %s" % [boss.state, str(party.map(func(c: Node2D) -> String: return c.id))])
+	var h0: int = boss.hp
+	boss.take_hit(300, boss.global_position + boss.look * 80.0, 0.0, "sword")
+	var h1: int = boss.hp
+	boss.take_hit(300, boss.global_position + Vector2(boss.look.y, boss.look.x) * 90.0, 0.0, "sword")
+	print("  방패(보는 쪽 %s): 앞에서 %d -> %d(그대로), 옆에서 %d -> %d" % [boss.look, h0, h1, h1, boss.hp])
+	# 앞·뒷모습 사진: 카메라를 격식 쪽으로 옮겨 찍는다
+	hud._tip_t = 0.0
+	boss._next = 9.0
+	player.position = boss.position + Vector2(0, -200)
+	_cam.position = Vector2(0, 120)
+	await _wait(0.8)
+	print("  위에 서면 보는 쪽 %s" % boss.look)
+	await _shot(out, "o07a-뒷모습")
+	player.position = boss.position + Vector2(0, 140)
+	_cam.position = Vector2(0, -200)
+	await _wait(0.8)
+	print("  아래에 서면 보는 쪽 %s" % boss.look)
+	await _shot(out, "o07b-앞모습")
+	_cam.position = Vector2(0, -28)
+	boss._next = 1.0
+	player.position = ROOM10_FIGHT
+	var saw := {}
+	n = 0
+	while n < 300:
+		player.hp = player.max_hp
+		saw[boss.state] = true
+		if boss.state == "recite" and not flags.has("_o8"):
+			flags["_o8"] = true
+			await _wait(0.3)
+			await _shot(out, "o08-낭독")
+		if boss.state == "stopped" and not flags.has("_o7"):
+			flags["_o7"] = true
+			await _shot(out, "o07-받아냄")
+		await _wait(0.05)
+		n += 1
+	print("  본 상태 %s, 루루 응원 %s" % [str(saw.keys()), _lulu10_said])
+	boss.take_hit(99999, boss.global_position - boss.look * 90.0, 0.0, "sword")
+	n = 0
+	while n < 3000 and not flags.get("c10_done", false):
+		if box.active:
+			_press("interact")
+		await _wait(0.08)
+		n += 1
+		if _form8 != null and is_instance_valid(_form8) and Story.step(self) == "c10_sign" and _form8._lines.size() >= 2 and not flags.has("_o9"):
+			flags["_o9"] = true
+			await _shot(out, "o09-해지")
+		if Story.step(self) == "c10_king" and _form8 != null and is_instance_valid(_form8) and _form8._lines.size() >= 1 and not flags.has("_o10"):
+			flags["_o10"] = true
+			await _shot(out, "o10-제7조")
+		if Story.step(self) == "c10_end" and box.active and box._i < box._pages.size() and "국장" == str(box._pages[box._i].get("who", "")) and not flags.has("_o11"):
+			flags["_o11"] = true
+			await _shot(out, "o11-방송")
+		if Story.step(self) == "c10_end" and box.active and box._i < box._pages.size() and "성문. 열린다" in str(box._pages[box._i].get("text", "")) and not flags.has("_o12"):
+			flags["_o12"] = true
+			await _shot(out, "o12-횃불")
+	await _skip()
+	await _wait(1.0)
+	await _shot(out, "o13-끝")
+	print("10장 끝: %s, 단계 %s, 구역 %s, 같이 %s, 쉬는 %s, 루루 %s, 밤 %s, 저장 이어받기 시험 %s" % [flags.get("c10_done", false), Story.step(self), area_id, str(party.map(func(c: Node2D) -> String: return c.id)), str(_bench()), flags.get("lulu", false), _night != null and _night.visible, flags.get("boss_gyeoksik", false)])
+	print("이야기10 끝")
