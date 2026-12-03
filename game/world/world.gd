@@ -8867,6 +8867,13 @@ func _on_page12(p: Dictionary) -> void:
 func _pump12(out: String, shots: Dictionary, limit: int = 1500) -> void:
 	var n := 0
 	while n < limit and (box.active or player.frozen) and (_choice12 == null or not is_instance_valid(_choice12)):
+		if box.active and box._i < box._pages.size():
+			var pt: String = str(box._pages[box._i].get("text", ""))
+			for key: String in ["산재 처리, 제가 만들겠습니다", "산재 처리는 여전히 안 되네"]:
+				if pt.begins_with(key) and not flags.has("_s_" + key):
+					flags["_s_" + key] = true
+					await _wait(0.9)
+					await _shot(out, "q-" + key.substr(0, 9).replace(" ", "").replace(",", ""))
 		if _form8 != null and is_instance_valid(_form8) and "산재" in str(_form8.title) and not flags.has("_s_form" + str(flags.get("ending", ""))):
 			flags["_s_form" + str(flags.get("ending", ""))] = true
 			await _wait(0.4)
