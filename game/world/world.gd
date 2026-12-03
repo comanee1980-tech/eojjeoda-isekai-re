@@ -2337,7 +2337,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_lineup()
 			get_viewport().set_input_as_handled()
 			return
-	if hud.phone_open():
+	if hud.phone_open() and not box.active:      # 대화(컷신) 중의 휴대폰은 대사를 넘기는 키에 닫히지 않는다
 		var put_away: bool = event.is_action_pressed("close") or event.is_action_pressed("bag") or event.is_action_pressed("interact") \
 			or (event is InputEventMouseButton and event.pressed)
 		if put_away:
@@ -8528,7 +8528,8 @@ func _pic_under_phone12() -> void:
 	_pic12.visible = true
 	(_pic12 as TextureRect).texture = load("res://art/bg/home12.png")     # 집에 와서 충전기를 꽂은 밤
 	_pic12.modulate = Color(0.45, 0.45, 0.5)
-	box.get_parent().move_child(_pic12, hud.get_index())
+	if _pic12.get_index() > hud.get_index():          # 이미 아래면 그대로(다시 옮기면 한 칸 밀려 위로 간다)
+		box.get_parent().move_child(_pic12, hud.get_index())
 
 
 ## 석 달 묵은 단체방 세 줄(8장 대본의 부장 글)
@@ -8861,6 +8862,10 @@ func _on_page12(p: Dictionary) -> void:
 func _pump12(out: String, shots: Dictionary, limit: int = 1500) -> void:
 	var n := 0
 	while n < limit and (box.active or player.frozen) and (_choice12 == null or not is_instance_valid(_choice12)):
+		if hud.phone_open() and box.active and box._i < box._pages.size() and str(box._pages[box._i].get("who", "")) == "나 (단체방)" and not flags.has("_s_reply" + str(flags.get("ending", ""))):
+			flags["_s_reply" + str(flags.get("ending", ""))] = true
+			await _wait(0.5)                      # 답장이 써지는 동안(넘기지 않고)
+			await _shot(out, "q-답장" + str(flags.get("ending", "")))
 		if box.active:
 			_press("interact")
 		await _wait(0.08)
@@ -8871,9 +8876,6 @@ func _pump12(out: String, shots: Dictionary, limit: int = 1500) -> void:
 				flags["_s_" + path + str(flags.get("ending", ""))] = true
 				await _wait(0.3)
 				await _shot(out, shots[path] + str(flags.get("ending", "")))
-		if hud.phone_open() and box.active and box._i < box._pages.size() and str(box._pages[box._i].get("who", "")) == "나 (단체방)" and not flags.has("_s_reply" + str(flags.get("ending", ""))):
-			flags["_s_reply" + str(flags.get("ending", ""))] = true
-			await _shot(out, "q-답장" + str(flags.get("ending", "")))
 		if hud.phone_open() and not flags.has("_s_phone" + str(flags.get("ending", ""))):
 			flags["_s_phone" + str(flags.get("ending", ""))] = true
 			await _wait(0.3)
@@ -8944,7 +8946,10 @@ func _run_story12() -> void:
 	print("고르기: 칸 %s" % str(choice12_options().map(func(o: Array) -> String: return o[0])))
 	var keep_flags: Dictionary = flags.duplicate(true)
 	var keep_items: Dictionary = items.duplicate(true)
-	var ends: Array = ["c"] if "--ending=c" in OS.get_cmdline_user_args() else ["a", "b", "c"]
+	var ends: Array = ["a", "b", "c"]
+	for e0: String in ["a", "b", "c"]:
+		if ("--ending=" + e0) in OS.get_cmdline_user_args():
+			ends = [e0]
 	for e: String in ends:
 		if e != ends[0]:
 			flags = keep_flags.duplicate(true)
