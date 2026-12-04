@@ -3443,7 +3443,6 @@ func _run_story9() -> void:
 			await _shot(out, "n01-여관")
 		if _pic9 != null and is_instance_valid(_pic9) and box.active and "할머니" in str(box._pages[0]) and not flags.has("_n2"):
 			pass
-		if n % 100 == 99:
 	await _skip()
 	print("9-1 뒤: 구역 %s, 자리 %s 설 수 있음 %s, 단계 %s, 갑옷 %s, 목표 [%s]" % [area_id, player.position.round(), player.can_stand(player.position), Story.step(self), Shop.gear(self)["armor"], Story.objective(self)])
 	await _shot(out, "n02-혼자")
