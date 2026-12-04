@@ -61,6 +61,7 @@ const AREA_SOUND := {
 	"capital": ["step_stone", ["15_capital", "03_elmheim"]], "hall": ["step_stone", ["16_bureau", "15_capital"]],
 	"archive": ["step_wood", ["16_bureau"]], "archive11": ["step_wood", ["16_bureau"]], "archive12": ["step_wood", ["16_bureau"]],
 	"office8": ["step_wood", ["16_bureau"]], "office11": ["step_wood", ["16_bureau"]],
+	"office": ["step_wood", ["02_office", "16_bureau"]],
 	"palace": ["step_stone", ["17_palace", "15_capital"]], "palhall": ["step_wood", ["17_palace", "15_capital"]], "luluroom": ["step_wood", ["17_palace", "15_capital"]],
 }
 ## 한 장 그림이 뜰 때 내는 소리
@@ -998,6 +999,7 @@ func start_intro() -> void:
 	_cam.reset_smoothing()
 	_cover.texture = load("res://art/bg/office.png")
 	_cover.visible = true
+	Sound.scene(["02_office"])
 	# 손 아래 책상 위에 펼쳐 둔 서류 한 장(도장이 찍히는 곳)
 	var sheet := ColorRect.new()
 	sheet.color = Color(0.95, 0.92, 0.84)
@@ -1034,6 +1036,7 @@ func start_intro() -> void:
 		_intro.queue_free()
 		_dim.queue_free()
 		_cover.visible = false
+		Sound.scene([])
 		var tw2 := create_tween()
 		tw2.tween_property(_fade, "color:a", 0.0, 0.9)
 		await tw2.finished
@@ -4778,6 +4781,7 @@ func _festival() -> void:
 	var spots: Dictionary = a.get("spots", {})
 	load_area("morel", spots.get("stage_front", a["start"]), 6)
 	set_night(true)
+	Sound.scene(["22_festival"])
 	var king := Sprite2D.new()           # 무대 옆자리의 버섯 대왕(춤)
 	king.texture = load("res://art/monster/shroomking_03.png")
 	king.region_enabled = true
@@ -4806,6 +4810,7 @@ func _campfire(king: Sprite2D, dance: Tween) -> void:
 	await tw.finished
 	dance.kill()
 	king.queue_free()
+	Sound.scene(["21_warm"])
 	var spots: Dictionary = _areas["morel"].get("spots", {})
 	var fire: Vector2 = spots.get("campfire", _areas["morel"]["start"])
 	player.position = fire + Vector2(-30, 10)
@@ -4843,6 +4848,8 @@ func set_night(on: bool) -> void:
 		_night = CanvasModulate.new()
 		add_child(_night)
 	_night.color = Color(0.45, 0.48, 0.72) if on else Color.WHITE
+	if not on and _night.visible:
+		Sound.scene([])            # 축제·모닥불 밤이 끝나면 구역 음악으로
 	_night.visible = on
 
 
@@ -5525,6 +5532,7 @@ func bonfire_night() -> void:
 	player.frozen = true
 	await _fade_to(1.0)
 	_pic6 = _cover_pic("res://art/bg/bonfire_night.png")
+	Sound.scene(["21_warm"])
 	await _fade_to(0.0)
 	_after_talk = func() -> void: _bonfire_after()
 	box.play(scene_lines("6-5"))
@@ -5536,6 +5544,7 @@ func _bonfire_after() -> void:
 	if _pic6 != null and is_instance_valid(_pic6):
 		_pic6.queue_free()
 	set_night(false)
+	Sound.scene([])
 	Story6.set_step(self, "c6_highway")
 	await _fade_to(0.0)
 	player.frozen = false
@@ -6645,6 +6654,7 @@ func _well9() -> void:
 	player.frozen = true
 	await _fade_to(1.0, 0.6)
 	_pic9 = _cover_pic("res://art/bg/well_dusk.png")
+	Sound.scene(["21_warm"])
 	await _fade_to(0.0, 0.8)
 	_after_talk = func() -> void: _well9_after()
 	box.play(scene_lines("9-3"))
@@ -6656,6 +6666,7 @@ func _well9_after() -> void:
 	_hide_form8()
 	_drop_papers9()
 	_drop_pic9()
+	Sound.scene([])
 	items["ledger"] = 1
 	Story9.set_step(self, "c9_chulsu")
 	await _fade_to(0.0, 0.8)

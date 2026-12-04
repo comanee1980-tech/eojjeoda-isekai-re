@@ -24,7 +24,7 @@ if __name__ == "__main__":
     os.makedirs(DST, exist_ok=True)
     files = sorted(glob.glob(os.path.join(SRC, "*.wav")) + glob.glob(os.path.join(SRC, "*.mp3")) + glob.glob(os.path.join(SRC, "*.m4a")))
     for f in files:
-        name = os.path.splitext(os.path.basename(f))[0]
+        name = os.path.splitext(os.path.basename(f))[0].replace("★", "").strip().replace(" ", "_")
         dst = os.path.join(DST, name + ".ogg")
         if os.path.exists(dst) and os.path.getmtime(dst) > os.path.getmtime(f):
             continue
