@@ -63,7 +63,18 @@ def build(area):
     full_p = f"{d_}/막힘-원본.png"
     if os.path.exists(full_p):
         full = np.asarray(Image.open(full_p).convert("L").resize((ow, oh), Image.BOX)) < 128
-        base[~full] = 0                       # 물건이 그려진 픽셀만 가린다
+        # 창문·문처럼 물건 안의 작은 구멍(16픽셀 이하)은 메운다: 불렸다가 깎기
+        def sh(m, dx, dy):
+            o = np.zeros_like(m)
+            h_, w_ = m.shape
+            o[max(0, dy):h_ + min(0, dy), max(0, dx):w_ + min(0, dx)] = m[max(0, -dy):h_ + min(0, -dy), max(0, -dx):w_ + min(0, -dx)]
+            return o
+        clo = full.copy()
+        for _ in range(4):
+            clo = clo | sh(clo, 1, 0) | sh(clo, -1, 0) | sh(clo, 0, 1) | sh(clo, 0, -1)
+        for _ in range(4):
+            clo = clo & sh(clo, 1, 0) & sh(clo, -1, 0) & sh(clo, 0, 1) & sh(clo, 0, -1)
+        base[~(full | clo)] = 0               # 물건이 그려진 픽셀만 가린다
     can = f"{d_}/잎사귀-원본.png"
     if os.path.exists(can):
         c = np.asarray(Image.open(can).convert("L").resize((ow, oh), Image.BOX)) < 128
