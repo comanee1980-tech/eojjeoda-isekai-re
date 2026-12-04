@@ -1,4 +1,7 @@
 extends Node2D
+
+const Sound := preload("res://core/sound.gd")
+const SFX := {"sink": "turtle_dig", "out": "turtle_dig", "charge": "swing", "slam": "fx_quake", "dying": "die_beast"}   ## 상태에 들어갈 때 내는 소리
 ## 모래거북 대왕 (3-5). 샘 구멍을 깔고 엎드려 있다.
 ## 불리하면 모래 속으로 숨는다(칼이 안 닿음) → 나나(찾아내기)가 끌어낸다. 끌려 나오면 뒤집혀 어지러워한다.
 ## 등딱지가 단단해서 칼은 덜 들어간다 → 철수의 내리치기가 등딱지를 깬다(깨진 뒤엔 잘 들어간다).
@@ -73,6 +76,8 @@ func note() -> String:
 
 func wake() -> void:
 	if state == "sleep":
+		Sound.play("boss_appear")
+		Sound.boss(true)
 		_enter("idle")
 
 
@@ -206,6 +211,7 @@ func _draw_fx() -> void:
 func take_hit(damage: int, _from: Vector2, _knock: float, source: String = "sword") -> bool:
 	if state in ["sleep", "dying", "gone", "sink", "buried"]:
 		return false
+	Sound.play("hit", -2.0, 0.12, global_position)
 	if shield and source == "smash":
 		_smash += 1
 		_flash = 0.12
@@ -230,6 +236,9 @@ func take_hit(damage: int, _from: Vector2, _knock: float, source: String = "swor
 
 func _enter(s: String) -> void:
 	state = s
+	Sound.play(SFX.get(s, ""), 0.0, 0.05, global_position)
+	if s in ["dying", "gone", "stopped"]:
+		Sound.boss(false)
 	_st = 0.0
 
 

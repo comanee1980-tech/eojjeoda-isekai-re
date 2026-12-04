@@ -6,6 +6,10 @@ signal finished
 signal page_shown(page: Dictionary)   ## 한 장을 보여 줄 때마다(연출을 거는 곳)
 
 const Util := preload("res://core/util.gd")
+const Sound := preload("res://core/sound.gd")
+## 대본 속 소리 흉내말 → 효과음(그 장이 나올 때 한 번)
+const ONOMA := [["쿵.", "stamp_reject"], ["쿵,", "stamp_reject"], ["쿵!", "stamp_reject"], ["철컥", "staple"], ["짝짝짝", "cheer"],
+	["덜컹", "subway_depart"], ["쾅", "band_release"], ["끼익", "steel_door"], ["사각, 사각", "pen_write"], ["팔랑", "paper_flip"]]
 const CHARS_PER_SEC := 45.0
 const PAGE_CHARS := 74        ## 두 줄에 들어가는 글자 수. 넘으면 문장 끝에서 나눈다
 const PORTRAITS := {"나": 0, "철수": 1, "봉구": 2, "촌장": 3, "여관 주인": 4, "상인": 5, "농부 할머니": 6, "꼬마 동동": 7, "뚝딱": 8}
@@ -169,6 +173,17 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _show_page() -> void:
 	var p: Dictionary = _pages[_i]
+	var said := false
+	for o: Array in ONOMA:
+		if String(p["text"]).contains(o[0]):
+			var nm: String = o[1]
+			if nm == "stamp_reject" and (String(p["text"]).contains("승인") or String(p["text"]).contains("처리 완료")):
+				nm = "stamp_approve"
+			Sound.play(nm)
+			said = true
+			break
+	if not said and _i > 0:
+		Sound.play("paper_flip", -18.0, 0.15)
 	page_shown.emit(p)
 	_shown = 0.0
 	var is_stage: bool = p["kind"] == "stage"

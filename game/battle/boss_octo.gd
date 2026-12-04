@@ -1,4 +1,7 @@
 extends Node2D
+
+const Sound := preload("res://core/sound.gd")
+const SFX := {"ink": "fx_poison", "slam": "fx_quake", "dying": "slime"}   ## 상태에 들어갈 때 내는 소리
 ## 문어 신관 먹물 (5-4). 가라앉은 신전의 큰 방.
 ## 세 수법을 번갈아 쓴다(세 상성이 한꺼번에 옴):
 ##   먹물 겁주기: 둘레가 먹물로 덮이며 움찔한다 → 루루의 응원이 있으면 안 통한다
@@ -74,6 +77,8 @@ func note() -> String:
 
 func wake() -> void:
 	if state == "sleep":
+		Sound.play("boss_appear")
+		Sound.boss(true)
 		_enter("idle")
 
 
@@ -194,6 +199,7 @@ func _draw_fx() -> void:
 func take_hit(damage: int, _from: Vector2, _knock: float, _source: String = "sword") -> bool:
 	if state in ["sleep", "dying", "gone"]:
 		return false
+	Sound.play("hit", -2.0, 0.12, global_position)
 	hp -= damage
 	_flash = max(_flash, 0.06)
 	if not _half_said and hp <= MAX_HP / 2:
@@ -207,6 +213,9 @@ func take_hit(damage: int, _from: Vector2, _knock: float, _source: String = "swo
 
 func _enter(s: String) -> void:
 	state = s
+	Sound.play(SFX.get(s, ""), 0.0, 0.05, global_position)
+	if s in ["dying", "gone", "stopped"]:
+		Sound.boss(false)
 	_st = 0.0
 
 

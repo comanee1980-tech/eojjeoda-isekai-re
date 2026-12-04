@@ -1,4 +1,7 @@
 extends Node2D
+
+const Sound := preload("res://core/sound.gd")
+const SFX := {"roar": "yeti_roar", "ball": "miss", "charge": "fx_quake", "dying": "die_beast"}   ## 상태에 들어갈 때 내는 소리
 ## 설인 대장 (4-6). 얼음벽 앞에서 얼음덩이를 쌓다가 일행을 쫓아내려 한다.
 ## 거대 눈덩이를 던진다. 일행을 맞히려는 게 아니라 "더 오지 마라"고 앞에 던진다(떨어질 자리가 크고 붉게 보임) → 돌쇠가 막아선다.
 ## 고함을 지르면 겁먹어 움찔한다 → 루루의 응원이 있으면 안 통한다. 고함은 사실 겁먹은 소리다.
@@ -75,6 +78,8 @@ func note() -> String:
 
 func wake() -> void:
 	if state == "sleep":
+		Sound.play("boss_appear")
+		Sound.boss(true)
 		_enter("idle")
 
 
@@ -216,6 +221,7 @@ func _draw_fx() -> void:
 func take_hit(damage: int, _from: Vector2, _knock: float, _source: String = "sword") -> bool:
 	if state in ["sleep", "dying", "gone", "pose"]:
 		return false
+	Sound.play("hit", -2.0, 0.12, global_position)
 	if state == "look":
 		damage = int(damage * 1.5)            # 뒤를 볼 때는 무방비
 	hp -= damage
@@ -231,6 +237,9 @@ func take_hit(damage: int, _from: Vector2, _knock: float, _source: String = "swo
 
 func _enter(s: String) -> void:
 	state = s
+	Sound.play(SFX.get(s, ""), 0.0, 0.05, global_position)
+	if s in ["dying", "gone", "stopped"]:
+		Sound.boss(false)
 	_st = 0.0
 
 

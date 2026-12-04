@@ -103,6 +103,7 @@ const WHO := {
 }
 const DIRS := [["R", false], ["DR", false], ["D", false], ["DR", true], ["R", true], ["UR", true], ["U", false], ["UR", false]]
 const F := 96
+const Sound := preload("res://core/sound.gd")
 const SPEED := 108.0
 
 signal event(who: String, what: String)     ## 말풍선을 띄울 일: "빗나감", "맞음", "지시"
@@ -469,6 +470,7 @@ func _do_skill(delta: float) -> void:
 func _strike(duty: bool) -> void:
 	add_ult(9.0 if duty else 5.0)
 	if duty and self_duty():
+		Sound.play({"minari": "fx_heal", "lulu": "cheer"}.get(id, ""), -3.0, 0.05, global_position)
 		skill_hit.emit({"minari": "cure", "lulu": "cheer", "nana": "find"}[id], leader.global_position, Vector2.ZERO)
 		return
 	var dmg: int = (int(_w["duty_damage"]) if duty else int(_w["damage"])) + bonus()
@@ -478,6 +480,7 @@ func _strike(duty: bool) -> void:
 		return
 	if _foe.global_position.distance_to(global_position) > 46.0 + _foe.radius:
 		return
+	Sound.play("swing", -6.0, 0.1, global_position)
 	if _foe.take_hit(dmg, global_position, 150.0 if duty else 30.0, "smash" if duty else "blunt"):
 		say_damage.call(str(dmg), _foe.global_position + Vector2(0, -26), Color(1, 0.8, 0.5))
 		if duty:
@@ -494,6 +497,7 @@ func guard(sec: float, dir: Vector2) -> void:
 
 ## 날아오던 것을 막았다: 막는 그림을 잠깐 보인다
 func blocked_one() -> void:
+	Sound.play("parry", -2.0, 0.08, global_position)
 	add_ult(6.0)
 	if state == "follow":
 		_enter("duty")

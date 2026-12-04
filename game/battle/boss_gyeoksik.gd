@@ -1,4 +1,7 @@
 extends Node2D
+
+const Sound := preload("res://core/sound.gd")
+const SFX := {"charge": "thrust", "slash": "spin_slash", "recite": "paper_flip", "dying": "paper_collapse"}   ## 상태에 들어갈 때 내는 소리
 ## 근위대장 격식 (10-4). 루루의 방.
 ## 가문 방패: 방패를 든 쪽(앞)에서 친 것은 막힌다. 옆(위·아래)이나 뒤에서 쳐야 들어간다.
 ## 방패 돌진: 숨을 고른 뒤 한쪽으로 내달린다. 돌쇠가 같이 싸우면 world가 받아 내게 한다(stop_charge) → 자세를 고치는 동안 방패가 내려간다.
@@ -80,6 +83,8 @@ func note() -> String:
 
 func wake() -> void:
 	if state == "sleep":
+		Sound.play("boss_appear")
+		Sound.boss(true)
 		_enter("idle")
 
 
@@ -230,6 +235,7 @@ func _draw_fx() -> void:
 func take_hit(damage: int, from: Vector2, _knock: float, source: String = "sword") -> bool:
 	if state in ["sleep", "dying", "gone"]:
 		return false
+	Sound.play("hit", -2.0, 0.12, global_position)
 	if _shielded(from) and source != "fire":
 		_flash = max(_flash, 0.02)
 		if _block_said <= 0.0:
@@ -249,6 +255,9 @@ func take_hit(damage: int, from: Vector2, _knock: float, source: String = "sword
 
 func _enter(s: String) -> void:
 	state = s
+	Sound.play(SFX.get(s, ""), 0.0, 0.05, global_position)
+	if s in ["dying", "gone", "stopped"]:
+		Sound.boss(false)
 	_st = 0.0
 
 

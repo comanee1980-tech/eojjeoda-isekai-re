@@ -1,4 +1,7 @@
 extends Node2D
+
+const Sound := preload("res://core/sound.gd")
+const SFX := {"stamp": "rejected_boom", "throw": "paper_throw"}   ## 상태에 들어갈 때 내는 소리
 ## 국장 (11-5·11-6). 국장실 책상 앞에 앉아 있다.
 ## 1단계: "반려" 도장 — 주인공 발밑에 붉은 예고 원 → 잠시 뒤 쿵(stamped 신호, world가 처리된 서류로 받아내거나 피해를 준다).
 ##        서류 날리기 — 종이 셋을 부채꼴로 던진다(throw_ball).
@@ -74,6 +77,8 @@ func note() -> String:
 
 func wake() -> void:
 	if state == "sleep":
+		Sound.play("boss_appear")
+		Sound.boss(true, true)
 		_enter("idle")
 
 
@@ -176,6 +181,7 @@ func _draw_fx() -> void:
 func take_hit(damage: int, _from: Vector2, _knock: float, _source: String = "sword") -> bool:
 	if state in ["sleep", "dying", "script", "stopped"]:
 		return false
+	Sound.play("hit", -2.0, 0.12, global_position)
 	hp -= damage
 	_flash = max(_flash, 0.06)
 	if state == "idle":
@@ -193,6 +199,9 @@ func take_hit(damage: int, _from: Vector2, _knock: float, _source: String = "swo
 
 func _enter(s: String) -> void:
 	state = s
+	Sound.play(SFX.get(s, ""), 0.0, 0.05, global_position)
+	if s in ["dying", "gone", "stopped"]:
+		Sound.boss(false)
 	_st = 0.0
 
 

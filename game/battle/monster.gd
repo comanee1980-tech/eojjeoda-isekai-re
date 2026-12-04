@@ -1,4 +1,10 @@
 extends Node2D
+
+const Sound := preload("res://core/sound.gd")
+## 덤벼들 때 내는 소리(없으면 조용히)
+const VOICE := {"slime": "slime", "lakeslime": "slime", "fogclone": "slime", "rat": "rat", "bee": "bee", "cactus": "cactus_pop",
+	"penguin": "penguin_slide", "icebat": "bat_flap", "paper": "paper_golem", "ticket": "ticket_flutter", "mimic": "mimic_rattle",
+	"poison": "fx_poison", "roar": "fx_stun", "scorp": "fx_poison", "snow": "miss", "wisp": "fx_fire"}
 ## 작은 몬스터(슬라임, 들쥐, 꿀벌). 서성이다가 주인공이 가까이 오면 쫓아가고,
 ## 공격하기 전에 꼭 미리 보이는 동작(예고)을 한다. 그것을 보고 구르면 피할 수 있다.
 
@@ -248,6 +254,7 @@ func _process(delta: float) -> void:
 				_struck = false
 				_burst_done = false
 				var style: String = _k.get("style", "")
+				Sound.play(VOICE.get(kind, ""), -4.0, 0.08, global_position)
 				_enter("burst" if style == "burst" else ("throw" if style == "throw" else "lunge"))
 		"throw":
 			# 눈덩이 던지기: 3칸 휘두름, 4칸 던짐(이때 눈덩이가 날아간다), 5–6칸 손 내림
@@ -301,6 +308,7 @@ func _process(delta: float) -> void:
 			_show(rows["hit"], min(5, 2 + int(_st * 10.0)))
 			if _st >= PILE_TIME:
 				_enter("reform")
+				Sound.play("paper_golem", -2.0, 0.05, global_position)
 		"reform":
 			_show(rows["reform"], min(5, int(_st * 7.5)))
 			if _st >= 0.8:
@@ -380,6 +388,7 @@ func take_hit(damage: int, from: Vector2, knock: float, source: String = "sword"
 			damage = max(1, int(damage * 0.2))
 			hard.emit(self)
 	hp -= damage
+	Sound.play("hit", -3.0, 0.12, global_position)
 	_flash = 0.08
 	_sprite.position.x = 0.0
 	_knock = (global_position - from).normalized() * knock
@@ -393,6 +402,7 @@ func take_hit(damage: int, from: Vector2, knock: float, source: String = "sword"
 		_down = 0.0
 		_stun = 0.0
 		_enter("dying")
+		Sound.play("slime" if VOICE.get(kind, "") == "slime" else "die_beast", -2.0, 0.1, global_position)
 		if _k.get("split", false) and not mini and source != "fire":
 			split.emit(self)
 		defeated.emit(kind)
@@ -442,4 +452,5 @@ func pop_out(sting: bool = false) -> void:
 	if sting and target != null and target.global_position.distance_to(global_position) < 52.0:
 		target.hurt(int(_k["damage"]), global_position)
 	_enter("rest")
+	Sound.play("cactus_pop", 0.0, 0.08, global_position)
 	burst.emit(self, "pop", global_position, 40.0, sting)

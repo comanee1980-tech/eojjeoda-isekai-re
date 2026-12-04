@@ -5,6 +5,8 @@ extends Node2D
 
 signal landed(ball: Node2D)       ## 땅에 닿았다(world가 둘레의 주인공에게 피해를 준다)
 
+const Sound := preload("res://core/sound.gd")
+
 var from := Vector2.ZERO
 var to := Vector2.ZERO
 var damage := 10
@@ -42,6 +44,7 @@ func block() -> void:
 		return
 	blocked = true
 	_done = true
+	Sound.play("parry", -3.0, 0.08, global_position)
 	_burst = 0.35
 
 
@@ -58,6 +61,7 @@ func _process(delta: float) -> void:
 	if _t >= _dur:
 		_done = true
 		_burst = 0.35
+		Sound.play("snowball_hit", -3.0, 0.1, global_position)
 		landed.emit(self)
 
 

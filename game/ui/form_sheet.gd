@@ -22,6 +22,7 @@ func _ready() -> void:
 func add(text: String) -> void:
 	text = text.trim_prefix("\"").trim_suffix("\"").replace("\" ", " ").replace(" \"", " ")
 	_lines.append({"text": text, "t": 0.0})
+	preload("res://core/sound.gd").play("pen_write", -4.0)
 
 
 func _process(delta: float) -> void:

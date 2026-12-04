@@ -423,6 +423,8 @@ var _phone: Dictionary = {}
 
 
 func show_phone(d: Dictionary) -> void:
+	if not d.is_empty() and d != _phone:
+		preload("res://core/sound.gd").play("phone_noti" if _phone.is_empty() else "phone_send", -2.0)
 	_phone = d
 
 

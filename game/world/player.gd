@@ -8,6 +8,7 @@ signal skill_hit(kind: String, at: Vector2, dir: Vector2, damage: int)   ## 기�
 signal skill_started(kind: String)
 
 const Util := preload("res://core/util.gd")
+const Sound := preload("res://core/sound.gd")
 const SPEED := 95.0
 const WALK_FPS := 7.0
 const MAX_HP := 100
@@ -50,6 +51,7 @@ var writing := false         ## 볼펜으로 서류를 쓰는 중(6장): 쓰기 
 var bounds := Rect2(0, 0, 1920, 1080)
 var facing := 2              ## DIRS의 번호. 처음에는 아래를 본다
 var moving := false
+var step_sound := "step_grass"   ## 발소리(구역마다 world가 정함)
 var walk_map: Image          ## 걸을 수 있는 곳 지도(흰색). 없으면 어디든 간다
 var walk_cell := 4.0         ## 지도 한 칸의 픽셀 수
 var armed := true            ## 거짓이면 검을 허리에 차고 빈손으로 다닌다(마을 안)
@@ -162,7 +164,10 @@ func _do_free(delta: float) -> void:
 	if moving:
 		facing = _dir_index(v)
 		_move(v.normalized() * (RUN_SPEED if running else SPEED) * (0.55 if fear > 0.0 else 1.0) * delta)
+		var t0 := _t
 		_t += delta * (1.6 if running else 1.0)
+		if int(_t * 3.3) != int(t0 * 3.3) and step_sound != "":
+			Sound.play(step_sound, -15.0 if not running else -12.0, 0.1)
 		if running:
 			use_sp(RUN_COST * delta)
 	else:
@@ -174,6 +179,7 @@ func _do_free(delta: float) -> void:
 		_dir = v.normalized() if moving else Vector2.from_angle(facing * PI / 4.0)
 		facing = _dir_index(_dir)
 		_enter("roll")
+		Sound.play("miss", -6.0)
 		_safe = max(_safe, ROLL_SAFE)
 	elif armed and _skill_key() >= 0:
 		try_skill(_skill_key())
@@ -228,6 +234,7 @@ func try_skill(i: int) -> String:
 	_enter("skill")
 	if k["id"] == "thrust":
 		_safe = max(_safe, 0.4)
+	Sound.play({"spin": "spin_slash", "thrust": "thrust"}.get(k["id"], ""))
 	skill_started.emit(k["id"])
 	return ""
 
@@ -250,6 +257,7 @@ func _do_skill(delta: float) -> void:
 		"slam":
 			if not _skill_done and _st >= 0.45:
 				_skill_done = true
+				Sound.play("fx_quake")
 				skill_hit.emit("slam", global_position, _dir, int(damage_of(10) * 3.6))
 			if _st >= 0.85:
 				_enter("free")
@@ -268,6 +276,7 @@ func _start_slash(step: int) -> void:
 	_queued = false
 	_hit_done = false
 	moving = false
+	Sound.play("swing", -2.0 + step)
 	_enter("slash")
 
 
@@ -322,8 +331,10 @@ func hurt(damage: int, from: Vector2) -> bool:
 	_knock = (global_position - from).normalized() * 150.0
 	if hp <= 0:
 		_enter("dead")
+		Sound.play("die_me")
 		died.emit()
 	else:
+		Sound.play("hit", 0.0, 0.1)
 		_enter("hurt")
 	return true
 
@@ -386,6 +397,7 @@ func add_exp(n: int) -> int:
 		level += 1
 		up += 1
 	if up > 0:
+		Sound.play("skill_up")
 		set_level(level)
 		hp = max_hp
 		sp = MAX_SP

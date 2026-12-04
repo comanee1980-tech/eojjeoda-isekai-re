@@ -44,6 +44,28 @@ const Hud := preload("res://ui/hud.gd")
 const Quests := preload("res://world/quests.gd")
 const Shop := preload("res://world/shop.gd")
 const Screen := preload("res://core/screen.gd")
+const Sound := preload("res://core/sound.gd")
+## 구역마다 발소리와 음악(앞에서부터 있는 곡). 음악 파일은 sound/bgm/<이름>.mp3(수노)
+const AREA_SOUND := {
+	"town": ["step_dirt", ["03_elmheim"]], "west": ["step_grass", ["04_field"]], "north": ["step_grass", ["04_field"]], "east": ["step_grass", ["04_field"]],
+	"morel": ["step_dirt", ["05_morel", "03_elmheim"]], "forest": ["step_forest", ["06_forest", "04_field"]], "valley": ["step_forest", ["06_forest", "04_field"]],
+	"shroomnest": ["step_forest", ["06_forest", "04_field"]],
+	"oasis": ["step_dirt", ["07_oasis", "03_elmheim"]], "dunes": ["step_dirt", ["08_desert", "04_field"]], "canyon": ["step_dirt", ["08_desert", "04_field"]],
+	"ruin": ["step_stone", ["08_desert", "04_field"]], "turtlenest": ["step_dirt", ["08_desert", "04_field"]],
+	"termen": ["step_snow", ["09_termen", "03_elmheim"]], "snowfield": ["step_snow", ["10_snow", "04_field"]], "penguinice": ["step_snow", ["10_snow", "04_field"]],
+	"bathill": ["step_snow", ["10_snow", "04_field"]], "yetinest": ["step_snow", ["10_snow", "04_field"]], "icecave": ["step_stone", ["10_snow", "04_field"]],
+	"nebel": ["step_wood", ["11_nebel", "03_elmheim"]], "fogroad": ["step_dirt", ["12_lake", "04_field"]], "sandbar": ["step_dirt", ["12_lake", "04_field"]],
+	"wispmarsh": ["step_wet", ["12_lake", "04_field"]], "temple": ["step_wet", ["13_temple", "12_lake", "04_field"]], "fognest": ["step_grass", ["13_temple", "12_lake", "04_field"]],
+	"waitshore": ["step_grass", ["14_waitvil", "04_field"]], "waitvil": ["step_dirt", ["14_waitvil", "03_elmheim"]], "garlic": ["step_grass", ["04_field"]],
+	"highway": ["step_stone", ["04_field"]], "checkpoint": ["step_stone", ["14_waitvil", "04_field"]],
+	"capital": ["step_stone", ["15_capital", "03_elmheim"]], "hall": ["step_stone", ["16_bureau", "15_capital"]],
+	"archive": ["step_wood", ["16_bureau"]], "archive11": ["step_wood", ["16_bureau"]], "archive12": ["step_wood", ["16_bureau"]],
+	"office8": ["step_wood", ["16_bureau"]], "office11": ["step_wood", ["16_bureau"]],
+	"palace": ["step_stone", ["17_palace", "15_capital"]], "palhall": ["step_wood", ["17_palace", "15_capital"]], "luluroom": ["step_wood", ["17_palace", "15_capital"]],
+}
+## 한 장 그림이 뜰 때 내는 소리
+const PIC_SOUND := {"subway": "subway_depart", "elevator_down": "elevator_down", "approve12": "band_release", "callboard12": "callboard_flip",
+	"farewell12": "steel_door", "opendoor12": "steel_door", "onsen_night": "onsen_splash", "bonfire_night": "campfire", "home12": "phone_on"}
 const BOARD_AT := Vector2(1042, 588)      ## 게시판 앞
 
 const MAP_SIZE := Vector2(1920, 1080)
@@ -735,6 +757,9 @@ func load_area(id: String, at: Vector2 = Vector2.INF, face: int = -1) -> void:
 		oi.fill_rect(Rect2i(1250 / 2, 440 / 2, 670 / 2, 170 / 2), Color(0, 0, 0, 1))
 		occ_tex = ImageTexture.create_from_image(oi)
 	player.set_occlusion(occ_tex)
+	var snd: Array = AREA_SOUND.get(id, ["step_grass", ["04_field"]])
+	player.step_sound = snd[0]
+	Sound.area(snd[1])
 	player.armed = a["armed"] and not flags.get("no_sword", false)
 	player.position = at if at != Vector2.INF and player.can_stand(at) else a["start"]
 	if face >= 0:
@@ -1039,6 +1064,7 @@ func _on_intro_page(p: Dictionary) -> void:
 		tw.tween_property(_fade, "color:a", 1.0, 0.35)
 		tw.tween_callback(func() -> void:
 			_cover.texture = load("res://art/bg/subway.png")
+			Sound.play("subway_depart")
 			for ch: Node in _cover.get_children():
 				if (ch is ColorRect and ch != _dim) or ch.name == "ChairBack":
 					ch.queue_free()
@@ -1367,6 +1393,7 @@ func drink_potion() -> void:
 		_float_text("체력이 가득하다", player.global_position + Vector2(-30, -70), Color(0.85, 0.85, 0.85))
 		return
 	items["pot"] = int(items["pot"]) - 1
+	Sound.play("fx_heal")
 	var heal: int = 40 + player.level * 8
 	player.hp = min(player.max_hp, player.hp + heal)
 	for c: Node2D in party:
@@ -1401,12 +1428,14 @@ func refresh_pickups() -> void:
 ## 가방·큰 지도: 여는 동안 주인공은 멈춘다.
 func _open_bag() -> void:
 	_close_panels()
+	Sound.play("win_open", -4.0)
 	player.frozen = true
 	hud.show_bag(_bag_data())
 
 
 func _open_map() -> void:
 	_close_panels()
+	Sound.play("win_open", -4.0)
 	player.frozen = true
 	hud.set_big_map(true)
 
@@ -1425,6 +1454,7 @@ func _open_phone() -> void:
 
 func _close_panels() -> void:
 	if hud.bag_open() or hud.big_map_open():
+		Sound.play("win_close", -4.0)
 		player.frozen = false
 		player.input_lock = 0.25
 	hud.hide_bag()
@@ -1504,6 +1534,7 @@ func _open_shop(who: String = "상인") -> void:
 	_shop_who = who
 	_shop_tab = "buy"
 	player.frozen = true
+	Sound.play("win_open", -4.0)
 	_update_shop()
 
 
@@ -1513,14 +1544,17 @@ func _update_shop() -> void:
 
 
 func _shop_pick(i: int) -> void:
+	var g0 := gold
 	var msg: String = Shop.buy(self, i) if _shop_tab == "buy" else Shop.sell(self, i)
 	_update_shop()
+	Sound.play("gold" if gold != g0 else "error", -2.0)
 	if msg != "":
 		hud.shop_say(msg)
 	_save()
 
 
 func _close_shop() -> void:
+	Sound.play("win_close", -4.0)
 	hud.show_shop({})
 	player.frozen = false
 	player.input_lock = 0.25
@@ -1592,12 +1626,14 @@ func _shop_ready(n: Node2D) -> bool:
 
 
 func _open_board() -> void:
+	Sound.play("paper_flip", -2.0)
 	board_open = true
 	player.frozen = true
 	_update_board()
 
 
 func _close_board() -> void:
+	Sound.play("win_close", -4.0)
 	board_open = false
 	player.frozen = false
 	player.input_lock = 0.25
@@ -1685,7 +1721,7 @@ func _help_text() -> String:
 				c.skill2_name() if c.knows_skill2() else "(함께 Lv %d 더 오르면 %s)" % [c.SKILL2_AT - c.grown(), c.skill2_name()]]
 		t += "필살기 게이지(동료 칸 위 금색 줄)가 차면 꾹 누를 때 필살기\n"
 	t += "■ 그 밖\nI 가방 · M 지도 · C 물약 · 단추 위에 마우스를 올리면 설명이 나온다 · F3 막힌 곳 보기
-F11 전체 화면 · F10 창 크기 · V 쉬는 동료 바꾸기 · L 할 일 칸 접기"
+F11 전체 화면 · F10 창 크기 · F9 소리 크기 · V 쉬는 동료 바꾸기 · L 할 일 칸 접기"
 	return t
 
 
@@ -2062,6 +2098,7 @@ func _on_monster_defeated(kind: String) -> void:
 	if Quests.DROPS.has(kind) and randf() < float(Quests.DROPS[kind][1]):
 		var it: String = Quests.DROPS[kind][0]
 		items[it] = int(items.get(it, 0)) + 1
+		Sound.play("pickup", -4.0)
 		_float_text("+" + Quests.NAMES[it], player.global_position + Vector2(-30, -84), Color(0.8, 1.0, 0.7), it)
 	kills[kind] = int(kills.get(kind, 0)) + 1
 	_save()
@@ -2177,6 +2214,7 @@ func _process(_delta: float) -> void:
 	for p: Variant in pickups:
 		if is_instance_valid(p) and p.global_position.distance_to(player.global_position) < 22.0:
 			items[p.item] = int(items.get(p.item, 0)) + 1
+			Sound.play("pickup")
 			_float_text("%s 찾았다!" % Quests.NAMES[p.item], p.global_position + Vector2(-30, -40), Color(1, 0.95, 0.5), p.item)
 			p.queue_free()
 			_save()
@@ -2315,6 +2353,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.show_skill(Screen.next_size())
 		get_viewport().set_input_as_handled()
 		return
+	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F9:
+		hud.show_skill(Sound.next_level())
+		get_viewport().set_input_as_handled()
+		return
 	if _choice12 != null and is_instance_valid(_choice12):
 		var opts := choice12_options()
 		for k in opts.size():
@@ -2424,6 +2466,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						_open_phone()
 					elif b["idx"] < its.size() and its[b["idx"]].get("gear", false):
 						Shop.equip(self, its[b["idx"]]["id"])
+						Sound.play("equip")
 						_float_text("%s 찼다" % Util.josa(Shop.name_of(its[b["idx"]]["id"]), "을", "를"), player.global_position + Vector2(-30, -70), Color(1, 0.95, 0.6))
 						hud.show_bag(_bag_data())
 				"skill": give_skill(b["idx"])
@@ -4505,6 +4548,7 @@ func _touch_stone() -> void:
 		flags[STONES[area_id]] = true
 	var stone: Vector2 = _areas[area_id]["spots"]["stone"]
 	_ring_fx(stone + Vector2(0, -20), 36.0, Color(0.5, 0.8, 1.0))
+	Sound.play("fx_blink")
 	var dests: Array = []
 	for id: String in STONES:
 		if id != area_id and flags.get(STONES[id], false):
@@ -4661,6 +4705,7 @@ func _open_lineup() -> void:
 		_float_text("모두 같이 싸운다", player.global_position + Vector2(-40, -84), Color(0.9, 0.9, 0.9))
 		return
 	player.frozen = true
+	Sound.play("win_open", -4.0)
 	hud.show_lineup(_lineup_data())
 
 
@@ -5456,6 +5501,7 @@ func night_village() -> void:
 
 ## 한 장짜리 그림을 화면 가득(대화창 뒤에) 깐다
 func _cover_pic(path: String) -> Control:
+	Sound.play(PIC_SOUND.get(path.get_file().get_basename(), ""))
 	var pic := TextureRect.new()
 	pic.texture = load(path) if ResourceLoader.exists(path) else null
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -6481,6 +6527,7 @@ func _meadow8() -> void:
 
 func _chapter8_end() -> void:
 	flags["c8_done"] = true
+	Sound.scene(["20_sad"])
 	player.frozen = true
 	_end_text.text = "8장. 국장. 끝.\n2막 끝. 일행 없음. 검 없음."
 	var tw := create_tween()
@@ -6961,6 +7008,9 @@ class Chief extends Node2D:
 ## "반려" 도장 자국: 붉은 둥근 도장이 바닥에 찍혔다가 천천히 바랜다
 class StampMark extends Node2D:
 	var _t := 0.0
+
+	func _ready() -> void:
+		preload("res://core/sound.gd").play("stamp_reject")
 
 	func _process(delta: float) -> void:
 		_t += delta
@@ -8515,6 +8565,8 @@ func _set_pic12(path: String) -> void:
 	if _pic12 == null or not is_instance_valid(_pic12):
 		_pic12 = _cover_pic(path)
 	elif ResourceLoader.exists(path):
+		if (_pic12 as TextureRect).texture == null or (_pic12 as TextureRect).texture.resource_path != path:
+			Sound.play(PIC_SOUND.get(path.get_file().get_basename(), ""))
 		(_pic12 as TextureRect).texture = load(path)
 	_pic12.visible = true
 	_pic12.modulate = Color.WHITE
@@ -8712,6 +8764,7 @@ func pick12(e: String) -> void:
 ## 12-5: 고른 칸의 엔딩
 func _ending12(e: String) -> void:
 	player.frozen = true
+	Sound.scene({"a": ["23_end_return", "20_sad"], "b": ["24_end_stay", "03_elmheim"], "c": ["25_end_commute", "01_theme"]}.get(e, ["01_theme"]))
 	Story12.set_step(self, "c12_ending")
 	var lines: Array = []
 	for l: Dictionary in scene_lines("12-5" + e):
@@ -8740,6 +8793,7 @@ func _epilogue12() -> void:
 
 func _the_end12() -> void:
 	player.frozen = true
+	Sound.scene(["26_credits", "01_theme"])
 	_hide_form8()
 	var parts := _end12.split("\"")
 	var name := ("「%s」 엔딩" % parts[1]) if parts.size() >= 3 else ""

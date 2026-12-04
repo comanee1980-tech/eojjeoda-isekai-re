@@ -1,4 +1,7 @@
 extends Node2D
+
+const Sound := preload("res://core/sound.gd")
+const SFX := {"yowl": "fx_stun", "pounce": "swing", "hiding": "door_close", "out": "door_open", "dying": "die_beast"}   ## 상태에 들어갈 때 내는 소리
 ## 냥라오 (3-4, 모래 유적). 관 여럿 가운데 하나에 숨는다 → 나나(찾아내기)가 어느 관인지 찾아 끌어낸다.
 ## 숨어 있는 동안은 칼이 닿지 않고, 저주 울음을 운다(움찔) → 루루(응원)로 막는다.
 ## 끌려 나오면 잠깐 어지러워하고, 그동안 때린다. 조금 뒤 다시 다른 관으로 숨는다.
@@ -69,6 +72,8 @@ func note() -> String:
 
 func wake() -> void:
 	if state == "sleep":
+		Sound.play("boss_appear")
+		Sound.boss(true)
 		_enter("idle")
 
 
@@ -215,6 +220,7 @@ func _draw_fx() -> void:
 func take_hit(damage: int, _from: Vector2, _knock: float, _source: String = "sword") -> bool:
 	if state in ["sleep", "dying", "gone", "hiding", "hiding_go"]:
 		return false
+	Sound.play("hit", -2.0, 0.12, global_position)
 	if state == "out":
 		damage = int(damage * 1.5)        # 어지러울 때 더 아프다
 	hp -= damage
@@ -234,6 +240,9 @@ func take_hit(damage: int, _from: Vector2, _knock: float, _source: String = "swo
 
 func _enter(s: String) -> void:
 	state = s
+	Sound.play(SFX.get(s, ""), 0.0, 0.05, global_position)
+	if s in ["dying", "gone", "stopped"]:
+		Sound.boss(false)
 	_st = 0.0
 
 

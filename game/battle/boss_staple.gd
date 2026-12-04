@@ -1,4 +1,7 @@
 extends Node2D
+
+const Sound := preload("res://core/sound.gd")
+const SFX := {"bite": "staple", "bind": "fx_stun", "paper": "paper_throw", "sign": "callboard_flip", "sign_down": "callboard_flip", "dying": "paper_collapse"}   ## 상태에 들어갈 때 내는 소리
 ## 창구 대리 스테이플 (7-6). 민원동 끝, 승강기 앞.
 ## 추가 서류: 주인공 둘레에 서류 더미 셋을 쏜다(떨어지는 자리에 서 있으면 맞는다). 더미는 몬스터 "stack"으로 남고,
 ##   7초 안에 없애지 못하면 스테이플이 빨아들여 체력을 채운다. 꾸벅의 불이면 한 번에 탄다.
@@ -89,6 +92,8 @@ func live_stacks() -> int:
 
 func wake() -> void:
 	if state == "sleep":
+		Sound.play("boss_appear")
+		Sound.boss(true)
 		_enter("idle")
 
 
@@ -278,6 +283,7 @@ func _draw_fx() -> void:
 func take_hit(damage: int, _from: Vector2, _knock: float, source: String = "sword") -> bool:
 	if state in ["sleep", "dying", "gone"]:
 		return false
+	Sound.play("hit", -2.0, 0.12, global_position)
 	if sign_up:
 		_flash = max(_flash, 0.03)
 		sign_hits += 3 if source in ["guard", "bash"] else 1
@@ -300,6 +306,9 @@ func take_hit(damage: int, _from: Vector2, _knock: float, source: String = "swor
 
 func _enter(s: String) -> void:
 	state = s
+	Sound.play(SFX.get(s, ""), 0.0, 0.05, global_position)
+	if s in ["dying", "gone", "stopped"]:
+		Sound.boss(false)
 	_st = 0.0
 
 

@@ -9,6 +9,7 @@ var _plaque := -1.0           ## 명판이 보이기 시작한 뒤 흐른 시간
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preload("res://core/sound.gd").play("callboard_flip")
 
 
 func plaque() -> void:

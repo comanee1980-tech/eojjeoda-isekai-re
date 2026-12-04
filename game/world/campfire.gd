@@ -5,6 +5,8 @@ var _t := 0.0
 
 
 func _process(delta: float) -> void:
+	if int(_t / 3.6) != int((_t + delta) / 3.6) or _t == 0.0:
+		preload("res://core/sound.gd").play("campfire", -8.0, 0.05, global_position)
 	_t += delta
 	queue_redraw()
 

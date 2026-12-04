@@ -1,4 +1,7 @@
 extends Node2D
+
+const Sound := preload("res://core/sound.gd")
+const SFX := {"roar": "fx_stun", "spore": "fx_poison", "rush": "swing", "dying": "die_beast"}   ## 상태에 들어갈 때 내는 소리
 ## 버섯 대왕 (2-6). 포자 폭탄(독)과 고함(움찔)을 번갈아 쓴다.
 ## 포자 폭탄은 먼저 땅에 보라색 원이 생기고 잠시 뒤 그 자리에 독 구름이 핀다. 구름 안에 있으면 독이 오른다 → 미나리(해독).
 ## 고함은 크게 숨을 들이쉬는 예고 뒤에 둘레 넓게 울린다. 들으면 움찔해서 느려지고 칼을 못 휘두른다 → 루루(응원).
@@ -71,6 +74,8 @@ func note() -> String:
 
 func wake() -> void:
 	if state == "sleep":
+		Sound.play("boss_appear")
+		Sound.boss(true)
 		_enter("idle")
 
 
@@ -228,6 +233,7 @@ func _draw_fx() -> void:
 func take_hit(damage: int, _from: Vector2, _knock: float, _source: String = "sword") -> bool:
 	if state in ["sleep", "dying", "gone"]:
 		return false
+	Sound.play("hit", -2.0, 0.12, global_position)
 	hp -= damage
 	_flash = 0.08
 	if not _half_said and hp <= MAX_HP / 2:
@@ -245,6 +251,9 @@ func take_hit(damage: int, _from: Vector2, _knock: float, _source: String = "swo
 
 func _enter(s: String) -> void:
 	state = s
+	Sound.play(SFX.get(s, ""), 0.0, 0.05, global_position)
+	if s in ["dying", "gone", "stopped"]:
+		Sound.boss(false)
 	_st = 0.0
 
 

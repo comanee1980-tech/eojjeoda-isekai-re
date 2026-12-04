@@ -1,4 +1,7 @@
 extends Node2D
+
+const Sound := preload("res://core/sound.gd")
+const SFX := {"stamp": "stamp_reject", "take": "paper_flip", "dying": "paper_collapse"}   ## 상태에 들어갈 때 내는 소리
 ## 검문소장 인주 (6-7). 검문소 앞 돌마당.
 ## 서류 세 겹 방패: 치는 것으로는 안 깨진다(피해 0). 나나가 문 옆 꽂이에서 빈 양식 세 장을 뽑아 오면
 ## 주인공이 F를 꾹 눌러 한 장씩 써서 낸다(submit). 한 장마다 방패가 한 겹씩 벗겨지고, 셋 다 내면 보통으로 맞는다.
@@ -76,6 +79,8 @@ func note() -> String:
 
 func wake() -> void:
 	if state == "sleep":
+		Sound.play("boss_appear")
+		Sound.boss(true)
 		_enter("idle")
 
 
@@ -215,6 +220,7 @@ func _draw_fx() -> void:
 func take_hit(damage: int, _from: Vector2, _knock: float, _source: String = "sword") -> bool:
 	if state in ["sleep", "dying", "gone"]:
 		return false
+	Sound.play("hit", -2.0, 0.12, global_position)
 	if layers > 0:
 		_flash = max(_flash, 0.03)
 		if _shield_said <= 0.0:
@@ -234,6 +240,9 @@ func take_hit(damage: int, _from: Vector2, _knock: float, _source: String = "swo
 
 func _enter(s: String) -> void:
 	state = s
+	Sound.play(SFX.get(s, ""), 0.0, 0.05, global_position)
+	if s in ["dying", "gone", "stopped"]:
+		Sound.boss(false)
 	_st = 0.0
 
 

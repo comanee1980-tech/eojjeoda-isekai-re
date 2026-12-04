@@ -4,6 +4,7 @@ extends Node2D
 signal landed(hit: bool, shooter: String)
 
 const SPEED := 360.0
+const Sound := preload("res://core/sound.gd")
 
 var foe: Node2D
 var damage := 0
@@ -27,6 +28,7 @@ func _ready() -> void:
 		_goal += side + (_goal - global_position).normalized() * 46.0
 	_dir = (_goal - global_position).normalized()
 	rotation = _dir.angle()
+	Sound.play("fx_fire" if fire else "arrow", -4.0, 0.08, global_position)
 
 
 func _process(delta: float) -> void:

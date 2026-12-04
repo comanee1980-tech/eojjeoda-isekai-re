@@ -1,4 +1,7 @@
 extends Node2D
+
+const Sound := preload("res://core/sound.gd")
+const SFX := {"slam": "fx_quake", "throw": "miss", "frost": "fx_stun", "dying": "fx_quake"}   ## 상태에 들어갈 때 내는 소리
 ## 얼음 골렘 꽁꽁이 (4-4). 얼음 동굴의 문지기.
 ## 서리 갑옷을 두르고 있어서 칼이 거의 안 든다 → 철수의 내리치기 세 번에 갑옷이 깨진다. 한참 뒤 다시 두른다.
 ## 얼음덩이를 들어 올려 던진다(떨어질 자리가 붉게 보임) → 돌쇠가 막아서면 받아 낸다. 돌쇠가 막는 동안 철수가 갑옷을 깨는 싸움.
@@ -75,6 +78,8 @@ func note() -> String:
 
 func wake() -> void:
 	if state == "sleep":
+		Sound.play("boss_appear")
+		Sound.boss(true)
 		_enter("idle")
 
 
@@ -195,6 +200,7 @@ func _draw_fx() -> void:
 func take_hit(damage: int, _from: Vector2, _knock: float, source: String = "sword") -> bool:
 	if state in ["sleep", "dying", "gone"]:
 		return false
+	Sound.play("hit", -2.0, 0.12, global_position)
 	if shield and source == "smash":
 		_smash += 1
 		_flash = 0.12
@@ -217,6 +223,9 @@ func take_hit(damage: int, _from: Vector2, _knock: float, source: String = "swor
 
 func _enter(s: String) -> void:
 	state = s
+	Sound.play(SFX.get(s, ""), 0.0, 0.05, global_position)
+	if s in ["dying", "gone", "stopped"]:
+		Sound.boss(false)
 	_st = 0.0
 
 

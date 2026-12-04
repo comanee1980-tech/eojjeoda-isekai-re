@@ -1,4 +1,7 @@
 extends Node2D
+
+const Sound := preload("res://core/sound.gd")
+const SFX := {"spit": "kingslime_spit", "rush": "slime", "splat": "slime", "dying": "slime"}   ## 상태에 들어갈 때 내는 소리
 ## 왕슬라임 (1-7). 젤리 방패를 두르고 있어서 웬만한 공격은 튕겨 나온다.
 ## 철수의 내리치기(지시)를 세 번 맞으면 방패가 깨지고, 그동안만 제대로 맞는다.
 ## 돌진하기 전에 뒤로 젖히며 김을 뿜는 예고를 한다. 체력이 2/3, 1/3이 되면 슬라임을 뱉는다.
@@ -67,6 +70,8 @@ func note() -> String:
 
 func wake() -> void:
 	if state == "sleep":
+		Sound.play("boss_appear")
+		Sound.boss(true)
 		_enter("idle")
 
 
@@ -159,6 +164,7 @@ func _process(delta: float) -> void:
 func take_hit(damage: int, _from: Vector2, _knock: float, source: String = "sword") -> bool:
 	if state in ["sleep", "dying", "gone"]:
 		return false
+	Sound.play("hit", -2.0, 0.12, global_position)
 	if shield and state != "spit":
 		if source == "smash":
 			_hits += 1.0
@@ -197,6 +203,9 @@ func take_hit(damage: int, _from: Vector2, _knock: float, source: String = "swor
 
 func _enter(s: String) -> void:
 	state = s
+	Sound.play(SFX.get(s, ""), 0.0, 0.05, global_position)
+	if s in ["dying", "gone", "stopped"]:
+		Sound.boss(false)
 	_st = 0.0
 
 

@@ -1,4 +1,7 @@
 extends Node2D
+
+const Sound := preload("res://core/sound.gd")
+const SFX := {"fog": "fog_spread", "roar": "fog_spread", "orb": "fx_blink", "hidden": "fog_spread", "dying": "fog_spread"}   ## 상태에 들어갈 때 내는 소리
 ## 안개 마왕 뭉게 (5-5). 단계마다 수법이 바뀌어 일곱 동료의 상성을 모두 쓴다(쉬는 동료도 불러야 한다).
 ##   1단계(체력 100–75%) 안개 방패: 칼이 거의 안 든다 → 철수의 내리치기 세 번
 ##   2단계(75–50%) 안개 속으로 숨기 → 나나의 찾아내기 / 어둠 구슬(던짐) → 돌쇠의 막아서기
@@ -83,6 +86,8 @@ func note() -> String:
 
 func wake() -> void:
 	if state == "sleep":
+		Sound.play("boss_appear")
+		Sound.boss(true)
 		_enter("idle")
 		used.emit("shield")
 
@@ -255,6 +260,7 @@ func _draw_fx() -> void:
 func take_hit(damage: int, _from: Vector2, _knock: float, source: String = "sword") -> bool:
 	if state in ["sleep", "dying", "gone", "hide", "hidden", "pose"]:
 		return false
+	Sound.play("hit", -2.0, 0.12, global_position)
 	if shield and source == "smash":
 		_smash += 1
 		_flash = 0.12
@@ -283,6 +289,9 @@ func take_hit(damage: int, _from: Vector2, _knock: float, source: String = "swor
 
 func _enter(s: String) -> void:
 	state = s
+	Sound.play(SFX.get(s, ""), 0.0, 0.05, global_position)
+	if s in ["dying", "gone", "stopped"]:
+		Sound.boss(false)
 	_st = 0.0
 
 
