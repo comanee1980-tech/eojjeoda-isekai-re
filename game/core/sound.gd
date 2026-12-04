@@ -2,11 +2,12 @@ extends RefCounted
 ## 소리 장치. 어디서든 Sound.play("이름")으로 효과음, Sound.music("이름")으로 배경음악.
 ## 효과음 이름은 파일 이름에서 끝 숫자를 뗀 것: sound/sfx/swing1~3.mp3 → "swing"(셋 중 하나를 고름), sound/gen/slime.mp3 → "slime".
 ## 음악은 sound/bgm/<이름>.ogg(수노 WAV를 tools/import_bgm.py로 바꾼 것, _a·_b 두 버전이면 번갈아). 파일이 없으면 조용히 넘어간다.
-## 크기는 F9로 바꾼다(효과음·음악 같이: 100→70→40→0). user://settings.json의 "volume"에 남는다.
+## 크기는 전체·음악·효과음 셋을 따로(0~100%, 10%씩) 정하고 각각 끌 수도 있다(ui/sound_panel.gd, 게임 중 F9).
+## user://settings.json의 "vol_master"·"vol_music"·"vol_sfx"와 "mute_…"에 남는다.
 
 const DIRS := ["res://sound/sfx", "res://sound/gen"]
 const BGM := "res://sound/bgm"
-const LEVELS := [1.0, 0.7, 0.4, 0.0]
+const KINDS := ["master", "music", "sfx"]
 const POOL := 12
 
 static var _node: Node
@@ -18,7 +19,8 @@ static var _next := 0
 static var _bgm: Array = []    # 음악 플레이어 둘(번갈아 겹쳐 바꿈)
 static var _bgm_on := 0
 static var _bgm_name := ""
-static var level := -1
+static var _vol := {}           # 종류 → 0.0~1.0
+static var _mute := {}          # 종류 → 끔
 static var _pending := ""      # 장치가 아직 나무에 안 붙었을 때 틀 음악
 static var _area_music := ""
 static var _boss_on := false
@@ -52,8 +54,8 @@ static func _ensure() -> bool:
 		_node.add_child(m)
 		_bgm.append(m)
 	_build_index()
-	if level < 0:
-		level = int(_load().get("volume", 0))
+	if _vol.is_empty():
+		_load_volume()
 	return true
 
 
@@ -84,8 +86,67 @@ static func _stream(path: String) -> AudioStream:
 	return _cache[path]
 
 
+static func _load_volume() -> void:
+	var d := _load()
+	var old := [1.0, 0.7, 0.4, 0.0]           # 예전 F9 단계(volume 0~3)
+	var m: float = old[clampi(int(d.get("volume", 0)), 0, 3)]
+	for k: String in KINDS:
+		_vol[k] = clampf(float(d.get("vol_" + k, m if k == "master" else 1.0)), 0.0, 1.0)
+		_mute[k] = bool(d.get("mute_" + k, false))
+
+
+## 그 종류의 크기 그대로(끈 것과 상관없이)
+static func volume_of(kind: String) -> float:
+	if _vol.is_empty():
+		_load_volume()
+	return float(_vol.get(kind, 1.0))
+
+
+static func is_muted(kind: String) -> bool:
+	if _vol.is_empty():
+		_load_volume()
+	return bool(_mute.get(kind, false))
+
+
+static func level_of(kind: String) -> float:
+	return 0.0 if is_muted(kind) else volume_of(kind)
+
+
+## 효과음 크기(전체×효과음)
 static func gain() -> float:
-	return LEVELS[clampi(level, 0, LEVELS.size() - 1)]
+	return level_of("master") * level_of("sfx")
+
+
+static func music_gain() -> float:
+	return level_of("master") * level_of("music")
+
+
+static func set_volume(kind: String, v: float) -> void:
+	volume_of(kind)
+	_vol[kind] = clampf(snappedf(v, 0.1), 0.0, 1.0)
+	if _vol[kind] > 0.0:
+		_mute[kind] = false
+	_save_volume()
+
+
+static func toggle_mute(kind: String) -> void:
+	_mute[kind] = not is_muted(kind)
+	_save_volume()
+
+
+static func _save_volume() -> void:
+	var d := _load()
+	d.erase("volume")
+	for k: String in KINDS:
+		d["vol_" + k] = _vol.get(k, 1.0)
+		d["mute_" + k] = _mute.get(k, false)
+	var f := FileAccess.open("user://settings.json", FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(d))
+	if _bgm.size() == 2:                      # 지금 나오는 음악에 바로
+		var cur: AudioStreamPlayer = _bgm[_bgm_on]
+		if cur.playing:
+			cur.volume_db = float(cur.get_meta("vol", -6.0)) + linear_to_db(maxf(music_gain(), 0.0001))
 
 
 ## 효과음. vol은 dB 보탬, pitch는 높낮이 흔들기 폭. at을 주면 화면 가운데에서 멀수록 작게(너무 멀면 안 냄).
@@ -148,7 +209,7 @@ static func music(name: String, vol: float = -6.0) -> void:
 	cur.volume_db = -40.0
 	cur.play()
 	cur.set_meta("vol", vol)
-	_node.create_tween().tween_property(cur, "volume_db", vol + linear_to_db(maxf(gain(), 0.0001)), 1.2)
+	_node.create_tween().tween_property(cur, "volume_db", vol + linear_to_db(maxf(music_gain(), 0.0001)), 1.2)
 
 
 ## 처음 있는 곡 이름(없으면 "").
@@ -201,22 +262,6 @@ static func scene(names: Array) -> void:
 
 static func music_name() -> String:
 	return _bgm_name
-
-
-## F9: 소리 크기 다음 단계. 화면에 띄울 글을 돌려준다.
-static func next_level() -> String:
-	_ensure()
-	level = (maxi(level, 0) + 1) % LEVELS.size()
-	var d := _load()
-	d["volume"] = level
-	var f := FileAccess.open("user://settings.json", FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(d))
-	var cur: AudioStreamPlayer = _bgm[_bgm_on]
-	if cur.playing:
-		cur.volume_db = float(cur.get_meta("vol", -6.0)) + linear_to_db(maxf(gain(), 0.0001))
-	play("click")
-	return "소리 끔" if gain() <= 0.0 else "소리 %d%%" % int(gain() * 100)
 
 
 static func _load() -> Dictionary:

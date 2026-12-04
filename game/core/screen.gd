@@ -25,7 +25,17 @@ static func apply_saved() -> void:
 	if d.get("fullscreen", false):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	else:
-		_set_size(int(d.get("size", 0)))
+		_set_size(int(d.get("size", best_size())))
+
+
+## 모니터(작업 표시줄·창 제목줄 빼고)에 들어가는 가장 큰 창
+static func best_size() -> int:
+	var screen: Vector2i = DisplayServer.screen_get_usable_rect().size
+	var k := 0
+	for i in SIZES.size():
+		if SIZES[i].x <= screen.x and SIZES[i].y + 40 <= screen.y:
+			k = i
+	return k
 
 
 static func toggle_fullscreen() -> String:
@@ -35,7 +45,7 @@ static func toggle_fullscreen() -> String:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	else:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-		_set_size(int(d.get("size", 0)))
+		_set_size(int(d.get("size", best_size())))
 	d["fullscreen"] = on
 	_store(d)
 	return "전체 화면" if on else "창 화면"
@@ -46,11 +56,11 @@ static func next_size() -> String:
 	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 		d["fullscreen"] = false
-	var k: int = (int(d.get("size", 0)) + 1) % SIZES.size()
+	var k: int = (int(d.get("size", best_size())) + 1) % SIZES.size()
 	# 모니터보다 큰 창은 건너뛴다
 	var screen: Vector2i = DisplayServer.screen_get_usable_rect().size
 	var tries := 0
-	while (SIZES[k].x > screen.x or SIZES[k].y > screen.y) and tries < SIZES.size():
+	while (SIZES[k].x > screen.x or SIZES[k].y + 40 > screen.y) and tries < SIZES.size():
 		k = (k + 1) % SIZES.size()
 		tries += 1
 	d["size"] = k
@@ -63,7 +73,7 @@ static func _set_size(k: int) -> void:
 	k = clampi(k, 0, SIZES.size() - 1)
 	var s: Vector2i = SIZES[k]
 	var screen := DisplayServer.screen_get_usable_rect()
-	if s.x > screen.size.x or s.y > screen.size.y:
-		s = SIZES[0]
+	if s.x > screen.size.x or s.y + 40 > screen.size.y:
+		s = SIZES[best_size()]
 	DisplayServer.window_set_size(s)
 	DisplayServer.window_set_position(screen.position + (screen.size - s) / 2)

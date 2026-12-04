@@ -1,18 +1,28 @@
 extends RefCounted
 ## 여러 곳에서 쓰는 작은 것들: 글꼴, 입력 등록, 저장, 자료 읽기.
 
-const SAVE_PATH := "user://save.json"
+const SAVE_PATH := "user://save.json"     ## 예전 한 칸 저장(처음 켤 때 1번 칸으로 옮긴다)
+const SLOTS := 3
 const SAVE_VERSION := 1
 
 static var _font: Font
+static var slot := 1           ## 지금 쓰는 저장 칸(첫 화면에서 고름)
+static var fresh := false      ## 첫 화면에서 「새로 시작」을 골랐다
 
 
-## 한글 글꼴. 지금은 윈도우의 맑은 고딕을 쓴다(나중에 게임에 넣을 글꼴로 바꿀 곳).
+## 한글 글꼴: 던파 비트비트체 v2(네오플, fonts/DNFBitBitv2.ttf). 없는 글자는 맑은 고딕으로.
+## 처음 부를 때 모든 화면 부품의 기본 글꼴(ThemeDB.fallback_font)로도 정한다.
 static func font() -> Font:
 	if _font == null:
-		var f := SystemFont.new()
-		f.font_names = PackedStringArray(["Malgun Gothic", "맑은 고딕", "Noto Sans CJK KR", "sans-serif"])
-		_font = f
+		var sys := SystemFont.new()
+		sys.font_names = PackedStringArray(["Malgun Gothic", "맑은 고딕", "Noto Sans CJK KR", "sans-serif"])
+		var f: Font = load("res://fonts/DNFBitBitv2.ttf") if ResourceLoader.exists("res://fonts/DNFBitBitv2.ttf") else null
+		if f == null:
+			_font = sys
+		else:
+			f.fallbacks = [sys]
+			_font = f
+		ThemeDB.fallback_font = _font
 	return _font
 
 
@@ -26,6 +36,7 @@ static func label(size: int, color: Color = Color.WHITE) -> Label:
 
 ## 조작 키를 등록한다. 프로젝트 설정 파일 대신 여기서 한다.
 static func register_input() -> void:
+	font()                                   # 기본 글꼴도 여기서 정해 둔다(첫 화면·게임 둘 다 처음에 부름)
 	var keys := {
 		"move_left": [KEY_A, KEY_LEFT],
 		"move_right": [KEY_D, KEY_RIGHT],
@@ -78,18 +89,34 @@ static func read_json(path: String) -> Variant:
 	return JSON.parse_string(f.get_as_text())
 
 
+static func save_path(k: int = 0) -> String:
+	return "user://save%d.json" % (k if k > 0 else slot)
+
+
+## 예전 save.json이 있고 1번 칸이 비었으면 1번 칸으로 옮긴다(원래 파일은 그대로 둔다).
+static func migrate_save() -> void:
+	if FileAccess.file_exists(SAVE_PATH) and not FileAccess.file_exists(save_path(1)):
+		DirAccess.copy_absolute(SAVE_PATH, save_path(1))
+
+
 static func save_game(data: Dictionary) -> void:
 	data["version"] = SAVE_VERSION
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	data["saved_at"] = Time.get_datetime_string_from_system(false, true)
+	var f := FileAccess.open(save_path(), FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(data))
 
 
-static func load_game() -> Dictionary:
-	if not FileAccess.file_exists(SAVE_PATH):
+static func load_game(k: int = 0) -> Dictionary:
+	if not FileAccess.file_exists(save_path(k)):
 		return {}
-	var d: Variant = read_json(SAVE_PATH)
+	var d: Variant = read_json(save_path(k))
 	return d if d is Dictionary else {}
+
+
+static func erase_save(k: int) -> void:
+	if FileAccess.file_exists(save_path(k)):
+		DirAccess.remove_absolute(save_path(k))
 
 
 ## 앞말의 받침에 맞춰 조사를 붙인다. josa("회전 베기", "을", "를") -> "회전 베기를"

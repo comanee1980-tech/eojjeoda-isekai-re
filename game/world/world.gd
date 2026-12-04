@@ -444,7 +444,7 @@ func _ready() -> void:
 		flags["join_lv_bonggu"] = -10
 	elif not story_run:
 		var s := Util.load_game()
-		if s.get("flags", {}).has("step") and "--new" not in args:
+		if s.get("flags", {}).has("step") and "--new" not in args and not Util.fresh:
 			talked = s.get("talked", {})
 			kills = s.get("kills", {})
 			flags = s.get("flags", {})
@@ -1724,7 +1724,7 @@ func _help_text() -> String:
 				c.skill2_name() if c.knows_skill2() else "(함께 Lv %d 더 오르면 %s)" % [c.SKILL2_AT - c.grown(), c.skill2_name()]]
 		t += "필살기 게이지(동료 칸 위 금색 줄)가 차면 꾹 누를 때 필살기\n"
 	t += "■ 그 밖\nI 가방 · M 지도 · C 물약 · 단추 위에 마우스를 올리면 설명이 나온다 · F3 막힌 곳 보기
-F11 전체 화면 · F10 창 크기 · F9 소리 크기 · V 쉬는 동료 바꾸기 · L 할 일 칸 접기"
+F11 전체 화면 · F10 창 크기 · F9 소리(전체·음악·효과음) · V 쉬는 동료 바꾸기 · L 할 일 칸 접기"
 	return t
 
 
@@ -2346,6 +2346,20 @@ func _process(_delta: float) -> void:
 		_prompt.position = _near.position + Vector2(-_prompt.size.x / 2.0, -78)
 
 
+## F9: 소리 창(전체·음악·효과음). 열려 있는 동안 게임을 멈춘다.
+func open_sound_panel() -> void:
+	if get_tree().paused:
+		return
+	Sound.play("win_open", -8.0)
+	var p: Control = preload("res://ui/sound_panel.gd").new()
+	hud.get_parent().add_child(p)
+	get_tree().paused = true
+	p.closed.connect(func() -> void: get_tree().paused = false)
+	(func() -> void:
+		p.reset_size()
+		p.position = ((Vector2(640, 360) - p.size) / 2.0).round()).call_deferred()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	# 화면 크기는 창이 열려 있든 대화 중이든 늘 바꿀 수 있다
 	if event.is_action_pressed("fullscreen"):
@@ -2357,7 +2371,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F9:
-		hud.show_skill(Sound.next_level())
+		open_sound_panel()
 		get_viewport().set_input_as_handled()
 		return
 	if _choice12 != null and is_instance_valid(_choice12):
@@ -2593,6 +2607,8 @@ func _run_shot(arg: String) -> void:
 		_open_bag()
 	if "--map" in OS.get_cmdline_user_args():
 		_open_map()
+	if "--sound" in OS.get_cmdline_user_args():
+		open_sound_panel()
 	if "--items" in OS.get_cmdline_user_args():
 		# 찾을 물건·떨굼 그림 보기
 		for k in 3:
@@ -3427,6 +3443,7 @@ func _run_story9() -> void:
 			await _shot(out, "n01-여관")
 		if _pic9 != null and is_instance_valid(_pic9) and box.active and "할머니" in str(box._pages[0]) and not flags.has("_n2"):
 			pass
+		if n % 100 == 99:
 	await _skip()
 	print("9-1 뒤: 구역 %s, 자리 %s 설 수 있음 %s, 단계 %s, 갑옷 %s, 목표 [%s]" % [area_id, player.position.round(), player.can_stand(player.position), Story.step(self), Shop.gear(self)["armor"], Story.objective(self)])
 	await _shot(out, "n02-혼자")
