@@ -30,7 +30,8 @@ var _areas := {}
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if not args.is_empty() and not "--title" in args and not "".join(args).contains("--title-pick="):
+	var game_args := Array(args).filter(func(a: String) -> bool: return not (a in ["--title", "--as-demo"] or a.begins_with("--title-pick=")))
+	if not game_args.is_empty():
 		get_tree().change_scene_to_file.call_deferred(WORLD)
 		return
 	Util.register_input()
@@ -136,6 +137,17 @@ func _build() -> void:
 	sw.tween_callback(func() -> void: stamp.modulate.a = 1.0)
 	sw.tween_property(stamp, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	sw.tween_callback(func() -> void: Sound.play("stamp_approve", -4.0, 0.0))
+	if Util.is_demo():                       # 체험판 표시
+		var badge := Util.label(13, Color(1, 0.95, 0.8))
+		badge.text = " 체험판 · 1~2장 "
+		var bs := StyleBoxFlat.new()
+		bs.bg_color = Color(0.75, 0.15, 0.12, 0.9)
+		bs.set_corner_radius_all(3)
+		bs.content_margin_left = 4
+		bs.content_margin_right = 4
+		badge.add_theme_stylebox_override("normal", bs)
+		badge.position = Vector2(t.position.x + 320.0 + tw_px / 2.0, 76)      # Re 도장 밑
+		_title_box.add_child(badge)
 	var sub := Util.label(13, Color(1, 0.95, 0.85))
 	sub.text = "야근하던 회사원, 서류 들고 이세계로"
 	sub.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.05))
@@ -337,18 +349,13 @@ func _slot_text(d: Dictionary) -> String:
 	if when.length() >= 16:
 		when = when.substr(5, 11).replace("-", "/").replace("T", " ")
 	var head := "엔딩 뒤" if flags.get("c12_done", false) else "%d장" % ch
+	if Util.is_demo() and Util.demo_over(flags):
+		head = "체험판 끝"
 	return "%s · %s · Lv %d   %s" % [head, place, int(d.get("level", 1)), when]
 
 
 func _chapter(flags: Dictionary) -> int:
-	var st: String = flags.get("step", "")
-	if st.begins_with("c") and st.find("_") > 1 and st.substr(1, st.find("_") - 1).is_valid_int():
-		return int(st.substr(1, st.find("_") - 1))
-	var n := 1
-	for k in range(1, 13):
-		if flags.get("c%d_done" % k, false):
-			n = mini(k + 1, 12)
-	return n
+	return Util.chapter_of(flags)
 
 
 func _slot_chosen(k: int, fresh: bool) -> void:
@@ -460,12 +467,13 @@ func _test_pick(v: String) -> void:
 	var fresh := v.begins_with("new")
 	var k := int(v.trim_prefix("new"))
 	var tree := get_tree()
-	tree.create_timer(9.0).timeout.connect(_snap_world.bind(tree, "title-5-들어감-" + v))
+	tree.create_timer(20.0 if Util.is_demo() and k > 0 and not fresh else 9.0).timeout.connect(_snap_world.bind(tree, "title-5-들어감-" + v))
 	_start(k, fresh)
 
 
 static func _snap_world(tree: SceneTree, name: String) -> void:
 	var w := tree.current_scene
-	print("들어감: 칸 %d, 새로 %s, 구역 %s, 단계 %s, 음악 %s" % [Util.slot, Util.fresh, w.get("area_id"), (w.get("flags") as Dictionary).get("step", "-"), Sound.music_name()])
+	var fl = w.get("flags")
+	print("들어감: 칸 %d, 새로 %s, 장면 %s, 구역 %s, 단계 %s, 음악 %s" % [Util.slot, Util.fresh, w.name, w.get("area_id"), (fl as Dictionary).get("step", "-") if fl is Dictionary else "-", Sound.music_name()])
 	tree.root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../_shots/%s.png" % name))
 	tree.quit()

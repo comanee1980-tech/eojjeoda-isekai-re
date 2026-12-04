@@ -119,14 +119,48 @@ func _do_wander(delta: float) -> void:
 func _draw() -> void:
 	if mark == "":
 		return
-	var y := -(_frame - 6) + (_frame - 70) * 0.5 - 14.0 + sin(_t * 4.0) * 2.0
-	if _frame <= 64:
-		y = -48.0 + sin(_t * 4.0) * 2.0
-	var col := Color(1, 0.85, 0.2) if mark == "!" else (Color(0.5, 1, 0.5) if mark == "?" else Color(0.75, 0.85, 1))
-	draw_circle(Vector2(0, y), 7.0, Color(0.1, 0.07, 0.05))
-	draw_circle(Vector2(0, y), 6.0, col)
-	var f: Font = load("res://core/util.gd").font()
-	draw_string(f, Vector2(-6, y + 4), mark, HORIZONTAL_ALIGNMENT_CENTER, 12, 11, Color(0.15, 0.08, 0.02))
+	# 머리 바로 위에 말풍선(꼬리가 머리를 가리킨다). "!" 노랑, "?" 초록, "…" 하늘
+	var y := roundf(_head_y() - 9.0 + sin(_t * 3.0) * 1.5)
+	var fill := Color(1.0, 0.84, 0.25) if mark == "!" else (Color(0.55, 0.92, 0.45) if mark == "?" else Color(0.72, 0.86, 1.0))
+	var ink := Color(0.16, 0.1, 0.05)
+	var w := 13.0 if mark != "…" else 17.0
+	var r := Rect2(-w / 2.0, y - 8.0, w, 13.0)
+	var tail := PackedVector2Array([Vector2(-3, y + 5), Vector2(3, y + 5), Vector2(0, y + 9)])
+	# 테두리(1칸 크게) → 속
+	draw_rect(r.grow(1.0), ink)
+	draw_colored_polygon(PackedVector2Array([Vector2(-4, y + 5), Vector2(4, y + 5), Vector2(0, y + 10)]), ink)
+	draw_rect(r, fill)
+	draw_colored_polygon(tail, fill)
+	draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(w - 2.0, 2.0)), fill.lightened(0.45))      # 윗부분 빛
+	draw_rect(Rect2(r.position + Vector2(0, 11), Vector2(w, 2.0)), fill.darkened(0.2))             # 아랫부분 그늘
+	if mark == "!":
+		draw_rect(Rect2(-1, y - 6, 2, 6), ink)
+		draw_rect(Rect2(-1, y + 1, 2, 2), ink)
+	elif mark == "?":
+		draw_rect(Rect2(-2, y - 6, 4, 1), ink)
+		draw_rect(Rect2(-3, y - 5, 1, 2), ink)
+		draw_rect(Rect2(2, y - 5, 1, 3), ink)
+		draw_rect(Rect2(0, y - 2, 2, 1), ink)
+		draw_rect(Rect2(-1, y - 1, 1, 1), ink)
+		draw_rect(Rect2(-1, y + 1, 2, 2), ink)
+	else:
+		for k in 3:
+			draw_rect(Rect2(-5 + k * 4, y - 1, 2, 2), ink)
+
+
+## 서 있는 그림에서 머리 꼭대기 높이(발 = 0). 한 번 재어 둔다
+var _head := INF
+func _head_y() -> float:
+	if _head == INF:
+		_head = -48.0
+		var img: Image = _sprite.texture.get_image() if _sprite and _sprite.texture else null
+		if img:
+			if img.is_compressed():
+				img.decompress()
+			var used := img.get_region(Rect2i(_idle.x * _frame, _idle.y * _frame, _frame, _frame)).get_used_rect()
+			if used.size.y > 0:
+				_head = _sprite.offset.y + used.position.y
+	return _head
 
 
 func _show(cell: Vector2i) -> void:

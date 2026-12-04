@@ -89,13 +89,35 @@ static func read_json(path: String) -> Variant:
 	return JSON.parse_string(f.get_as_text())
 
 
+## 체험판(1~2장): 내보낼 때 "demo" 기능을 켠 판, 또는 시험용 "-- --as-demo"
+static func is_demo() -> bool:
+	return OS.has_feature("demo") or "--as-demo" in OS.get_cmdline_user_args()
+
+
+## 저장의 몇 장째인가(단계 이름 cN_… 또는 끝낸 장으로)
+static func chapter_of(flags: Dictionary) -> int:
+	var st: String = flags.get("step", "")
+	if st.begins_with("c") and st.find("_") > 1 and st.substr(1, st.find("_") - 1).is_valid_int():
+		return int(st.substr(1, st.find("_") - 1))
+	var n := 1
+	for k in range(1, 13):
+		if flags.get("c%d_done" % k, false):
+			n = mini(k + 1, 12)
+	return n
+
+
+## 체험판에서 더 갈 수 없는 저장인가(2장을 끝냈다)
+static func demo_over(flags: Dictionary) -> bool:
+	return flags.get("step", "") == "c2_end" or chapter_of(flags) >= 3
+
+
 static func save_path(k: int = 0) -> String:
-	return "user://save%d.json" % (k if k > 0 else slot)
+	return ("user://demo_save%d.json" if is_demo() else "user://save%d.json") % (k if k > 0 else slot)
 
 
 ## 예전 save.json이 있고 1번 칸이 비었으면 1번 칸으로 옮긴다(원래 파일은 그대로 둔다).
 static func migrate_save() -> void:
-	if FileAccess.file_exists(SAVE_PATH) and not FileAccess.file_exists(save_path(1)):
+	if not is_demo() and FileAccess.file_exists(SAVE_PATH) and not FileAccess.file_exists(save_path(1)):
 		DirAccess.copy_absolute(SAVE_PATH, save_path(1))
 
 

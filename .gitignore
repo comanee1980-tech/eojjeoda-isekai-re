@@ -11,3 +11,6 @@ game/.godot/
 /*.log
 /seen.npy
 __pycache__/
+
+# 내보낸 실행 파일
+/build/

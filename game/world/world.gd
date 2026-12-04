@@ -653,7 +653,9 @@ func _ready() -> void:
 	load_area(start_area, start_pos)
 	if not flags.has("step"):
 		start_intro()
-	if _ch9_pending and not _test:
+	if Util.is_demo() and Util.demo_over(flags) and not _test:
+		_demo_end.call_deferred()              # 체험판: 2장을 끝낸 저장은 더 못 간다
+	elif _ch9_pending and not _test:
 		_start_ch9.call_deferred()
 	if _ch10_pending and not _test:
 		_start_ch10.call_deferred()
@@ -724,6 +726,9 @@ func _ready() -> void:
 ## 구역을 연다. at이 없거나 막힌 곳이면 그 구역의 처음 자리에 선다.
 func load_area(id: String, at: Vector2 = Vector2.INF, face: int = -1) -> void:
 	var a: Dictionary = _areas[id]
+	if Util.is_demo() and not ResourceLoader.exists(a["bg"]):
+		_demo_end()                        # 체험판에 없는 구역(3장부터)
+		return
 	area_id = id
 	for n: Node2D in npcs:
 		n.queue_free()
@@ -2195,8 +2200,12 @@ func _process(_delta: float) -> void:
 		if player.hp <= 30:
 			_say_once(player, "나/체력이 낮을 때")
 	_goal.text = Story.objective(self) if flags.has("step") and flags["step"] != "free" else ""
+	var mark_test := ""
+	for a_: String in OS.get_cmdline_user_args():
+		if a_.begins_with("--mark="):
+			mark_test = a_.trim_prefix("--mark=")      # 시험: 모든 사람 머리 위에 같은 표시
 	for n: Node2D in npcs:
-		n.mark = Quests.mark(self, n.who) if not box.active else ""
+		n.mark = mark_test if mark_test != "" else (Quests.mark(self, n.who) if not box.active else "")
 	hud.set_side(Quests.active_lines(self))
 	hud.set_wallet(gold, int(items.get("pot", 0)))
 	_auto_skills(_delta)
@@ -2228,7 +2237,7 @@ func _process(_delta: float) -> void:
 	_near_stone = stone != null and not box.active and (player.position.distance_to(stone + Vector2(0, 40)) < 60.0 		or (stone_at != null and player.position.distance_to(stone_at) < 40.0))
 	if _near_stone and _near == null:
 		_prompt.visible = true
-		_prompt.text = "F  이동석"
+		_prompt.text = _f_hint("이동석")
 		_prompt.position = stone + Vector2(-_prompt.size.x / 2.0, -96)
 	_first_meetings()
 	if board_open:
@@ -2331,18 +2340,18 @@ func _process(_delta: float) -> void:
 				_near = n
 	if _near == null and _near_board:
 		_prompt.visible = true
-		_prompt.text = "F  게시판"
+		_prompt.text = _f_hint("게시판")
 		_prompt.position = _board_at() + Vector2(-_prompt.size.x / 2.0, -90)
 		return
 	if _near == null and _near_stone:
 		var st: Vector2 = _areas[area_id]["spots"]["stone"]
 		_prompt.visible = true
-		_prompt.text = "F  이동석"
+		_prompt.text = _f_hint("이동석")
 		_prompt.position = st + Vector2(-_prompt.size.x / 2.0, -96)
 		return
 	_prompt.visible = _near != null
 	if _near:
-		_prompt.text = "F  %s" % (_near.who + (" · 가게" if _shop_ready(_near) else " · 쉬기" if _inn_ready(_near) else ""))
+		_prompt.text = _f_hint(_near.who + (" · 가게" if _shop_ready(_near) else " · 쉬기" if _inn_ready(_near) else ""))
 		_prompt.position = _near.position + Vector2(-_prompt.size.x / 2.0, -78)
 
 
@@ -2360,7 +2369,14 @@ func open_sound_panel() -> void:
 		p.position = ((Vector2(640, 360) - p.size) / 2.0).round()).call_deferred()
 
 
+## 가까이 가면 뜨는 안내: "F" 글자는 F로 한 번 말을 걸어 보기 전까지만 붙인다
+func _f_hint(name: String) -> String:
+	return name if flags.get("f_known", false) else "F  " + name
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("interact") and _prompt.visible and not flags.get("f_known", false):
+		flags["f_known"] = true            # F를 알았다: 다음부터는 이름만
 	# 화면 크기는 창이 열려 있든 대화 중이든 늘 바꿀 수 있다
 	if event.is_action_pressed("fullscreen"):
 		hud.show_skill(Screen.toggle_fullscreen())
@@ -4857,6 +4873,39 @@ func _chapter2_end(fire: Node2D) -> void:
 	fire.queue_free()
 	set_night(false)
 	_save()
+	if Util.is_demo():
+		_demo_end()
+
+
+## 체험판 끝: 까맣게 덮고 인사한 뒤 첫 화면으로 돌아간다(아무 키나 누르거나 8초 뒤)
+func _demo_end() -> void:
+	set_process_input(false)
+	player.set_physics_process(false)
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 1.0)
+	await tw.finished
+	_end_text.position = Vector2(0, 0)
+	_end_text.size = Vector2(640, 360)
+	_end_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_end_text.add_theme_font_size_override("font_size", 16)
+	_end_text.add_theme_constant_override("line_spacing", -6)
+	_end_text.text = "체험판은 여기까지입니다.
+함께해 주셔서 고맙습니다!
+
+3장부터는 정식판에서 이어집니다."
+	_end_text.z_index = 21                 # 까만 덮개(20) 위
+	var t2 := create_tween()
+	t2.tween_property(_end_text, "modulate:a", 1.0, 1.0)
+	await t2.finished
+	var left := 8.0
+	while left > 0.0 and not (Input.is_action_pressed("interact") or Input.is_action_pressed("close") or Input.is_key_pressed(KEY_SPACE)):
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+	var t3 := create_tween()
+	t3.tween_property(_end_text, "modulate:a", 0.0, 0.8)
+	await t3.finished
+	print("체험판 끝: 첫 화면으로")
+	get_tree().change_scene_to_file("res://main.tscn")
 
 
 func set_night(on: bool) -> void:
