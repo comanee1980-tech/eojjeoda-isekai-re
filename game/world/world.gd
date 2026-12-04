@@ -1729,7 +1729,7 @@ func _help_text() -> String:
 				c.skill2_name() if c.knows_skill2() else "(함께 Lv %d 더 오르면 %s)" % [c.SKILL2_AT - c.grown(), c.skill2_name()]]
 		t += "필살기 게이지(동료 칸 위 금색 줄)가 차면 꾹 누를 때 필살기\n"
 	t += "■ 그 밖\nI 가방 · M 지도 · C 물약 · 단추 위에 마우스를 올리면 설명이 나온다 · F3 막힌 곳 보기
-F11 전체 화면 · F10 창 크기 · F9 소리(전체·음악·효과음) · V 쉬는 동료 바꾸기 · L 할 일 칸 접기"
+F11 전체 화면 · F10 창 크기 · F9 소리(전체·음악·효과음) · F8 길 안내 켜고 끄기 · V 쉬는 동료 바꾸기 · L 할 일 칸 접기"
 	return t
 
 
@@ -2386,6 +2386,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.show_skill(Screen.next_size())
 		get_viewport().set_input_as_handled()
 		return
+	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F8:
+		hud.show_skill(Screen.toggle_guide())
+		Sound.play("click", -6.0)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F9:
 		open_sound_panel()
 		get_viewport().set_input_as_handled()
@@ -2625,6 +2630,11 @@ func _run_shot(arg: String) -> void:
 		_open_map()
 	if "--sound" in OS.get_cmdline_user_args():
 		open_sound_panel()
+	if "--side" in OS.get_cmdline_user_args():
+		# 시험: 마을 의뢰 셋을 받아 두고 첫 줄에 마우스를 올려 상세 창을 본다
+		flags["q"] = {"z0_jelly": {"s": "on"}, "z0_rats": {"s": "on"}, "z0_letter": {"s": "on"}}
+		var sc: float = get_window().size.x / 640.0
+		Input.warp_mouse(Vector2(60, 161) * sc)
 	if "--items" in OS.get_cmdline_user_args():
 		# 찾을 물건·떨굼 그림 보기
 		for k in 3:

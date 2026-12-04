@@ -350,8 +350,35 @@ static func active_lines(w: Node) -> Array:
 			var c: int = min(progress(w, d), int(d["need"]))
 			var done := c >= int(d["need"])
 			out.append({"text": "%s  %d/%d" % [d["title"], c, int(d["need"])] if d["kind"] != "fetch" else d["title"] + ("  (찾음)" if done else ""),
-				"done": done, "who": d["giver"], "item": d["tgt"] if d["kind"] in ["collect", "fetch", "kill"] else ""})
+				"done": done, "who": d["giver"], "item": d["tgt"] if d["kind"] in ["collect", "fetch", "kill"] else "",
+				"detail": detail(d, c, done)})
 	return out
+
+
+## 마우스를 올리면 뜨는 상세 창 내용: 제목·맡긴 사람·사연·진행·보상
+static func detail(d: Dictionary, c: int, done: bool) -> Dictionary:
+	var need := int(d["need"])
+	var prog := ""
+	match String(d["kind"]):
+		"kill": prog = "쓰러뜨림 %d / %d" % [c, need]
+		"collect": prog = "%s 모으기 %d / %d" % [NAMES.get(d["tgt"], "물건"), c, need]
+		"fetch": prog = "%s: %s" % [NAMES.get(d["tgt"], "물건"), "찾음" if done else "아직 못 찾음"]
+		"talk":
+			prog = "전함 %d / %d" % [c, need]
+			if d["tgt"] is Array:
+				prog += "  (%s)" % ", ".join(d["tgt"])
+	if done:
+		prog += "  →  %s에게 돌아가 알리자" % d["giver"]
+	var rw: Dictionary = d.get("reward", {})
+	var parts: Array = []
+	if rw.has("gold"):
+		parts.append("돈 %d" % int(rw["gold"]))
+	if rw.has("exp"):
+		parts.append("경험 %d" % int(rw["exp"]))
+	if rw.has("pot"):
+		parts.append("물약 %d" % int(rw["pot"]))
+	return {"title": d["title"], "giver": d["giver"], "story": " ".join(d.get("offer", [])),
+		"prog": prog, "reward": " · ".join(parts), "done": done}
 
 
 static func required_left(w: Node) -> Array:

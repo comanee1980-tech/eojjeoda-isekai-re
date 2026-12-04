@@ -19,6 +19,22 @@ static func _store(d: Dictionary) -> void:
 		f.store_string(JSON.stringify(d))
 
 
+## 길 안내(땅의 화살표): 켜고 끄기. settings.json의 "guide"에 남는다(처음엔 켜짐)
+static var _guide := -1
+static func guide_on() -> bool:
+	if _guide < 0:
+		_guide = 1 if _load().get("guide", true) else 0
+	return _guide == 1
+
+
+static func toggle_guide() -> String:
+	_guide = 0 if guide_on() else 1
+	var d := _load()
+	d["guide"] = _guide == 1
+	_store(d)
+	return "길 안내 켬" if _guide == 1 else "길 안내 끔"
+
+
 ## 게임을 켤 때: 지난번 고른 크기와 전체 화면을 되살린다.
 static func apply_saved() -> void:
 	var d := _load()

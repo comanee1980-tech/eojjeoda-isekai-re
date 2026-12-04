@@ -707,6 +707,8 @@ func _draw_side() -> void:
 	var y := QY + (_quest_h + 3.0 if _quest != "" else 0.0)
 	var n: int = min(_side.size(), 5)
 	var r := Rect2(qx, y, QW, 13 + n * 11)
+	var hover: Dictionary = {}
+	var hover_y := 0.0
 	_panel(r, GOLD_DIM, Color(0.08, 0.07, 0.11, 0.72))
 	_txt(r.position + Vector2(7, 10), "마을 의뢰", 7, GOLD)
 	for k in n:
@@ -726,6 +728,68 @@ func _draw_side() -> void:
 		_txt(r.position + Vector2(ix, 21 + k * 11), line, 7, col)
 		if who_txt != "":
 			_txt(Vector2(r.end.x - 5 - who_w, r.position.y + 21 + k * 11), who_txt, 7, Color(0.6, 1, 0.6), true)
+		var row := Rect2(r.position.x + 2, r.position.y + 13 + k * 11, r.size.x - 4, 11)
+		if row.has_point(get_local_mouse_position()) and s.has("detail"):
+			draw_rect(row, Color(1, 0.9, 0.6, 0.12))
+			hover = s["detail"]
+			hover_y = row.position.y
+	if not hover.is_empty():
+		_draw_side_detail(hover, Vector2(r.end.x + 4, hover_y - 4))
+
+
+## 마을 의뢰 줄에 마우스를 올리면 오른쪽에 뜨는 상세 창
+func _draw_side_detail(d: Dictionary, at: Vector2) -> void:
+	const W := 190.0
+	var lines: Array = []          # [글, 크기, 색]
+	lines.append([String(d["title"]), 8, GOLD])
+	lines.append(["맡긴 사람: " + String(d["giver"]), 7, Color(0.8, 0.8, 0.85)])
+	var story := String(d["story"]).replace("\"", "")
+	for ln: String in _wrap(story, W - 12.0, 7):
+		lines.append([ln, 7, CREAM])
+	for ln: String in _wrap(String(d["prog"]), W - 12.0, 7):
+		lines.append([ln, 7, Color(0.6, 1, 0.6) if d["done"] else Color(1, 0.85, 0.5)])
+	if String(d["reward"]) != "":
+		lines.append(["보상: " + String(d["reward"]), 7, GOLD])
+	var h := 8.0
+	for l: Array in lines:
+		h += 11.0 if l[1] == 8 else 10.0
+	h += 4.0
+	var p := at
+	p.y = clampf(p.y, 2.0, 360.0 - h - 2.0)
+	var r := Rect2(p, Vector2(W, h))
+	_panel(r, GOLD, Color(0.07, 0.06, 0.1, 0.94))
+	var y := r.position.y + 11.0
+	for i in lines.size():
+		var l: Array = lines[i]
+		_txt(Vector2(r.position.x + 6, y), l[0], l[1], l[2])
+		y += 11.0 if l[1] == 8 else 10.0
+		if i == 1:
+			draw_line(Vector2(r.position.x + 5, y - 6), Vector2(r.end.x - 5, y - 6), Color(GOLD_DIM, 0.6))
+			y += 2.0
+
+
+## 글을 너비에 맞게 줄로 자른다(띄어쓰기 단위, 너무 긴 낱말은 글자 단위)
+func _wrap(s: String, width: float, size: int) -> Array:
+	var f := Util.font()
+	var out: Array = []
+	var cur := ""
+	for word: String in s.split(" ", false):
+		var t := word if cur == "" else cur + " " + word
+		if f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= width:
+			cur = t
+			continue
+		if cur != "":
+			out.append(cur)
+		cur = word
+		while f.get_string_size(cur, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width and cur.length() > 1:
+			var k := cur.length() - 1
+			while k > 1 and f.get_string_size(cur.substr(0, k), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+				k -= 1
+			out.append(cur.substr(0, k))
+			cur = cur.substr(k)
+	if cur != "":
+		out.append(cur)
+	return out
 
 
 func toggle_quest() -> void:

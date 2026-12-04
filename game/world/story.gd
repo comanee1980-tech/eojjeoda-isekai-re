@@ -103,7 +103,7 @@ static func objective(w: Node) -> String:
 			var left: Array = w.Quests.required_left(w)
 			if left.is_empty():
 				return "다리를 건너자"
-			return "떠나기 전에 부탁 들어주기 (%d개 남음)" % left.size()
+			return "떠나기 전에 부탁 들어주기 (%d명 남음)"   # 부탁한 사람 수. 붙임 띄어쓰기로 줄이 "명/남음"으로 갈리지 않게 % left.size()
 		"end": return "1장 끝"
 	return ""
 

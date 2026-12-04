@@ -2,6 +2,7 @@ extends Node2D
 ## 길 안내: 지금 이야기 목표(이 구역의 보스 자리, 아니면 가야 할 구역으로 나가는 길)까지
 ## 땅에 빛나는 점을 찍어 목표 쪽으로 흘려 보낸다. 벽을 피해 걷는 길(A*)을 따라간다.
 const Story := preload("res://world/story.gd")
+const Screen := preload("res://core/screen.gd")
 const CELL := 8                 ## 길찾기 칸 크기(픽셀)
 const GAP := 22.0               ## 점 사이 거리
 
@@ -17,6 +18,10 @@ var _redo := 0.0
 func tick(delta: float) -> void:
 	_t += delta
 	_redo -= delta
+	if not Screen.guide_on():             # 설정에서 껐다(F8)
+		visible = false
+		_path = PackedVector2Array()
+		return
 	var g: Vector2 = _find_goal()
 	var on: bool = g != Vector2.INF and not w.box.active and not w._moving_area and not w._cover.visible \
 		and not w.player.frozen and w.player.position.distance_to(g) > 60.0

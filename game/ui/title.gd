@@ -29,6 +29,7 @@ var _areas := {}
 
 
 func _ready() -> void:
+	Util.register_input()                   # 시험으로 바로 게임에 들어갈 때도 키가 먼저 있어야 한다
 	var args := OS.get_cmdline_user_args()
 	var game_args := Array(args).filter(func(a: String) -> bool: return not (a in ["--title", "--as-demo"] or a.begins_with("--title-pick=")))
 	if not game_args.is_empty():
@@ -396,6 +397,9 @@ func _show_settings() -> void:
 		{"text": "창 크기: %d×%d   (F10)" % [sz.x, sz.y], "on": not full, "act": func() -> void:
 			Screen.next_size()
 			_refresh_settings(2)},
+		{"text": "길 안내 화살표: %s   (F8)" % ("켬" if Screen.guide_on() else "끔"), "act": func() -> void:
+			Screen.toggle_guide()
+			_refresh_settings(3)},
 		{"text": "돌아가기", "act": _show_main},
 	], 0, 240, 196)
 
