@@ -1733,7 +1733,7 @@ func _help_text() -> String:
 				c.skill2_name() if c.knows_skill2() else "(함께 Lv %d 더 오르면 %s)" % [c.SKILL2_AT - c.grown(), c.skill2_name()]]
 		t += "필살기 게이지(동료 칸 위 금색 줄)가 차면 꾹 누를 때 필살기\n"
 	t += "■ 그 밖\nI 가방 · M 지도 · C 물약 · 단추 위에 마우스를 올리면 설명이 나온다 · F3 막힌 곳 보기
-F11 전체 화면 · F10 창 크기 · F9 소리(전체·음악·효과음) · F8 길 안내(누를 때만·늘·끔) · 할 일·마을 의뢰를 누르면 길 안내 · V 쉬는 동료 바꾸기 · L 할 일 칸 접기"
+F11 전체 화면 · F10 창 크기 · F9 소리(전체·음악·효과음) · Esc 메뉴(저장·설정·첫 화면) · F8 길 안내(누를 때만·늘·끔) · 할 일·마을 의뢰를 누르면 길 안내 · V 쉬는 동료 바꾸기 · L 할 일 칸 접기"
 	return t
 
 
@@ -2475,6 +2475,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open_map()
 			get_viewport().set_input_as_handled()
 			return
+		if event.is_action_pressed("close") and not hud._help and can_save():
+			open_game_menu()                  # 아무 창도 없을 때 Esc: 게임 메뉴
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed("interact") and _near == null and _near_board and not box.active:
 		_open_board()
 		get_viewport().set_input_as_handled()
@@ -2719,6 +2723,89 @@ func _save() -> void:
 		Util.save_game({"area": area_id, "x": player.position.x, "y": player.position.y, "talked": talked, "kills": kills, "flags": flags,
 			"level": player.level, "exp": player.exp, "learned": player.learned,
 			"gold": gold, "items": items})
+		_saved_toast()
+
+
+## 화면 오른쪽 아래에 「저장됨」을 잠깐 띄운다(자주 저장돼도 4초에 한 번만)
+var _toast: Label
+var _toast_at := -99.0
+func _saved_toast() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _toast_at < 4.0 or hud == null:
+		return
+	_toast_at = now
+	if _toast == null:
+		_toast = Util.label(9, Color(0.8, 1.0, 0.75))
+		_toast.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.05))
+		_toast.add_theme_constant_override("outline_size", 4)
+		_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_toast.size = Vector2(120, 14)
+		_toast.position = Vector2(640 - 124, 360 - 30)
+		_toast.z_index = 30
+		_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hud.get_parent().add_child(_toast)
+	_toast.text = "✔ 저장됨"
+	_toast.modulate.a = 1.0
+	var tw := _toast.create_tween()
+	tw.tween_interval(1.2)
+	tw.tween_property(_toast, "modulate:a", 0.0, 0.6)
+
+
+## 지금 저장해도 되는 때인가(대화·장면 전환·한 장 그림 도중이 아닐 때)
+func can_save() -> bool:
+	return not _test and not box.active and not player.frozen and not _moving_area and not _cover.visible \
+		and flags.has("step")
+
+
+## 창을 닫을 때: 저장해도 되는 때면 저장하고 끝낸다
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready() and can_save():
+		_save()
+
+
+## Esc: 게임 메뉴(저장하기·소리·설정·첫 화면으로·끝내기). 열려 있는 동안 게임을 멈춘다
+var _menu: Control
+func open_game_menu() -> void:
+	if get_tree().paused or (_menu != null and is_instance_valid(_menu)) or not can_save():
+		return
+	Sound.play("win_open", -8.0)
+	_menu = preload("res://ui/game_menu.gd").new()
+	hud.get_parent().add_child(_menu)
+	get_tree().paused = true
+	_menu.closed.connect(func() -> void: get_tree().paused = false)
+	_menu.picked.connect(_menu_pick)
+
+
+func _menu_pick(what: String) -> void:
+	match what:
+		"save":
+			_toast_at = -99.0
+			_save()
+			_menu.note("저장했습니다 (%d번 칸)" % Util.slot)
+		"sound":
+			_menu.visible = false
+			var p: Control = preload("res://ui/sound_panel.gd").new()
+			hud.get_parent().add_child(p)
+			_center_later(p)
+			p.closed.connect(_menu_back)
+		"title":
+			_save()
+			get_tree().paused = false
+			get_tree().change_scene_to_file("res://main.tscn")
+		"quit":
+			_save()
+			get_tree().quit()
+
+
+func _menu_back() -> void:
+	if _menu != null and is_instance_valid(_menu):
+		_menu.visible = true
+
+
+func _center_later(p: Control) -> void:
+	await get_tree().process_frame
+	p.reset_size()
+	p.position = ((Vector2(640, 360) - p.size) / 2.0).round()
 
 
 # ---------------------------------------------------------------- 시험과 확인용
@@ -2947,6 +3034,12 @@ func _run_shot(arg: String) -> void:
 	if "--phone" in OS.get_cmdline_user_args():
 		_open_bag()
 		_open_phone()
+	if "--menu" in OS.get_cmdline_user_args():
+		_test = false                    # 시험: 게임 메뉴 모습(열기만, 저장은 안 한다)
+		open_game_menu()
+		_test = true
+		get_tree().paused = false
+		_saved_toast()
 	for a_: String in OS.get_cmdline_user_args():
 		if a_.begins_with("--rightwalk="):
 			# 시험: 오른쪽 클릭으로 그 자리까지 걷기 "--rightwalk=x,y"
