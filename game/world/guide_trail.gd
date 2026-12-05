@@ -143,19 +143,22 @@ func _free(p: Vector2) -> Vector2i:
 	var c := Vector2i(clampi(int(p.x / CELL), 0, 1920 / CELL - 1), clampi(int(p.y / CELL), 0, 1080 / CELL - 1))
 	if not g.is_point_solid(c):
 		return c
-	for r in range(1, 12):
+	for r in range(1, 40):                   # 둘레를 한 겹씩 넓혀 가며 가장 가까운 설 수 있는 칸
 		for dy in range(-r, r + 1):
 			for dx in range(-r, r + 1):
+				if absi(dx) != r and absi(dy) != r:
+					continue
 				var q := c + Vector2i(dx, dy)
 				if g.is_in_boundsv(q) and not g.is_point_solid(q):
 					return q
 	return c
 
 
+## 벽을 피해 가는 길. 막힌 곳 안을 눌러 닿을 수 없으면 갈 수 있는 데까지(가장 가까운 곳)만 간다
 func _find_path(from: Vector2, to: Vector2) -> PackedVector2Array:
-	var p: PackedVector2Array = _grid().get_point_path(_free(from), _free(to))
+	var p: PackedVector2Array = _grid().get_point_path(_free(from), _free(to), true)
 	if p.is_empty():
-		return PackedVector2Array([from, to])
+		return PackedVector2Array([from])
 	return p
 
 

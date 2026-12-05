@@ -197,8 +197,17 @@ func _do_free(delta: float) -> void:
 
 ## 사람을 눌러 걸어가는 중: 다음 점 쪽 방향. 다 오면(또는 막혀 멈추면) on_arrive를 부른다
 func _follow_path(delta: float) -> Vector2:
+	# 구르거나 밀려나 길 점을 지나쳤으면 되돌아가지 않게: 가장 가까운 점(앞쪽 몇 개 중) 다음부터 간다
+	var best := 0
+	for i in mini(walk_path.size(), 24):
+		if position.distance_to(walk_path[i]) < position.distance_to(walk_path[best]):
+			best = i
+	if best > 0:
+		walk_path = walk_path.slice(best)
 	while not walk_path.is_empty() and position.distance_to(walk_path[0]) < 6.0:
 		walk_path.remove_at(0)
+	if walk_path.size() > 1 and position.distance_to(walk_path[1]) <= walk_path[0].distance_to(walk_path[1]):
+		walk_path.remove_at(0)            # 이미 그 점보다 다음 점에 더 가깝다(지나쳤다)
 	_path_stuck = _path_stuck + delta if _path_last.distance_to(position) < 0.5 else 0.0
 	_path_last = position
 	if walk_path.is_empty() or _path_stuck > 0.4:

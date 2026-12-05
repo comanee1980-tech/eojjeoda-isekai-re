@@ -2338,7 +2338,12 @@ func _process(_delta: float) -> void:
 					# 아직 갈 때가 아니다: 한 걸음 물리고 까닭을 띄운다
 					var r: Rect2 = e["rect"]
 					player.position += (player.position - r.get_center()).normalized() * 14.0
-					if not _said.has("need_" + e["to"]):
+					var by_mouse: bool = not player.walk_path.is_empty()
+					if by_mouse:              # 마우스로 걸어오던 길이면 거기서 멈춘다(밀려났다 다시 들어가며 떨지 않게)
+						player.walk_path = PackedVector2Array()
+						player.on_arrive = Callable()
+						_right_held = false
+					if by_mouse or not _said.has("need_" + e["to"]):
 						_said["need_" + e["to"]] = true
 						_float_text(e.get("why", "아직은…"), player.global_position + Vector2(-60, -84), Color(0.9, 0.9, 0.9))
 					continue
@@ -2947,12 +2952,26 @@ func _run_shot(arg: String) -> void:
 			# 시험: 오른쪽 클릭으로 그 자리까지 걷기 "--rightwalk=x,y"
 			var xy2 := a_.trim_prefix("--rightwalk=").split(",")
 			var goal := Vector2(float(xy2[0]), float(xy2[1]))
+			if "--early" in OS.get_cmdline_user_args():
+				flags["step"] = "c2_hunt"          # 시험: 둥지 입구가 아직 잠긴 때
 			walk_to(goal, true)
 			print("오른쪽 걷기: 길 점 %d개" % player.walk_path.size())
+			var worst := 0.0           # 구른 뒤 목표에서 멀어진 가장 큰 거리(되돌아가면 커진다)
+			var best_d := INF
 			for i in 200:
 				await _wait(0.1)
+				if i == 8 and "--roll" in OS.get_cmdline_user_args():
+					Input.action_press("roll")      # 시험: 걸어가다 한 바퀴 구르기
+					await get_tree().physics_frame
+					await get_tree().physics_frame
+					Input.action_release("roll")
+					print("오른쪽 걷기: 구름 (상태 %s)" % player.state)
+				var d := player.position.distance_to(goal)
+				best_d = minf(best_d, d)
+				worst = maxf(worst, d - best_d)
 				if player.walk_path.is_empty():
 					break
+			print("오른쪽 걷기: 가장 많이 되돌아간 거리 %d" % int(worst))
 			print("오른쪽 걷기: 도착 %s, 자리 %s, 목표까지 %d" % [player.walk_path.is_empty(), player.position.round(), int(player.position.distance_to(goal))])
 	if "--clicktalk" in OS.get_cmdline_user_args():
 		# 시험: 멀리서 촌장을 마우스로 누른 것처럼: 걸어가서 말을 거는가
