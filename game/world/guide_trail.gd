@@ -13,15 +13,31 @@ var _goal := Vector2.INF
 var _path := PackedVector2Array()
 var _t := 0.0
 var _redo := 0.0
+var _flash := 0.0               ## "누를 때만"일 때 남은 보이는 시간
+var _tg: Dictionary = {}        ## 누른 마을 의뢰의 목표(비면 이야기 목표)
+const FLASH := 7.0
+
+
+## 할 일·마을 의뢰를 눌렀다: 잠깐 그쪽 길을 보인다. 갈 곳이 있으면 true
+func flash(tg: Dictionary = {}) -> bool:
+	_tg = tg
+	_flash = FLASH
+	_redo = 0.0
+	return _find_goal() != Vector2.INF
 
 
 func tick(delta: float) -> void:
 	_t += delta
 	_redo -= delta
-	if not Screen.guide_on():             # 설정에서 껐다(F8)
+	_flash -= delta
+	var mode := Screen.guide_mode()
+	if mode == "off" or (mode == "click" and _flash <= 0.0):     # 껐거나, 누른 뒤 시간이 다 됐다
 		visible = false
 		_path = PackedVector2Array()
+		if _flash <= 0.0:
+			_tg = {}
 		return
+	modulate.a = clampf(_flash, 0.0, 1.0) if mode == "click" else 1.0        # 마지막 1초에 흐려진다
 	var g: Vector2 = _find_goal()
 	var on: bool = g != Vector2.INF and not w.box.active and not w._moving_area and not w._cover.visible \
 		and not w.player.frozen and w.player.position.distance_to(g) > 60.0
@@ -38,10 +54,20 @@ func tick(delta: float) -> void:
 
 ## 다음 목표 자리. 없으면 INF
 func _find_goal() -> Vector2:
-	if not w.flags.has("step") or w.flags["step"] == "free":
-		return Vector2.INF
-	var tg: Dictionary = Story.targets(w)
+	var tg: Dictionary = _tg
+	if tg.is_empty():
+		if not w.flags.has("step") or w.flags["step"] == "free":
+			return Vector2.INF
+		tg = Story.targets(w)
 	var areas: Array = tg.get("area", [])
+	# 이 구역 안의 자리(주울 물건)나 사람
+	if tg.has("pos") and tg.get("spot_area", "") == w.area_id:
+		return tg["pos"]
+	for n: Node2D in w.npcs:
+		if n.who in tg.get("who", []) and not _tg.is_empty():
+			return (n.get_meta("talk_at") as Vector2) if n.has_meta("talk_at") else n.position + Vector2(0, 24)
+	if not _tg.is_empty() and w.area_id in areas and not tg.has("pos") and tg.get("who", []).is_empty():
+		return Vector2.INF          # 이미 사냥터에 와 있다
 	# 이 구역이 목표이고 아직 잠든 보스가 있으면: 싸움이 시작되는 자리
 	if w.area_id in areas and w.boss != null and is_instance_valid(w.boss) and w.boss.state == "sleep" \
 			and w._boss_info.has("trigger") and Story.at_least(w, w._boss_info.get("need", "boss")):
@@ -59,7 +85,40 @@ func _find_goal() -> Vector2:
 		c -= dir * 30.0       # 화면 끝보다 조금 안쪽(걸을 수 있는 곳)
 		if best == Vector2.INF or w.player.position.distance_to(c) < w.player.position.distance_to(best):
 			best = c
+	if best == Vector2.INF and not _tg.is_empty():
+		best = _hop(areas)
 	return best
+
+
+## 목표 구역이 바로 옆이 아니면: 구역 사이 길(나가는 곳)을 넓게 더듬어 첫 번째로 나갈 곳
+func _hop(areas: Array) -> Vector2:
+	var seen := {w.area_id: true}
+	var queue: Array = []          # [구역, 처음 나간 곳의 가운데]
+	for e: Dictionary in w._areas[w.area_id]["exits"]:
+		if _open(e) and not seen.has(e["to"]):
+			seen[e["to"]] = true
+			queue.append([e["to"], _inside(e["rect"])])
+	while not queue.is_empty():
+		var cur: Array = queue.pop_front()
+		if cur[0] in areas:
+			return cur[1]
+		if not w._areas.has(cur[0]):
+			continue
+		for e: Dictionary in w._areas[cur[0]]["exits"]:
+			if _open(e) and not seen.has(e["to"]):
+				seen[e["to"]] = true
+				queue.append([e["to"], cur[1]])
+	return Vector2.INF
+
+
+func _open(e: Dictionary) -> bool:
+	return not ((e.has("need") and not Story.at_least(w, e["need"])) or (e.has("flag") and not w.flags.get(e["flag"], false)))
+
+
+func _inside(r: Rect2) -> Vector2:
+	var c: Vector2 = r.get_center()
+	var dir := Vector2(-1 if c.x < 200 else (1 if c.x > 1720 else 0), -1 if c.y < 200 else (1 if c.y > 880 else 0))
+	return c - dir * 30.0
 
 
 func _grid() -> AStarGrid2D:

@@ -695,6 +695,8 @@ func _draw_quest() -> void:
 		if n_side > 0:
 			_txt(Vector2(qx + 40, QY + 10), "마을 의뢰 %d" % n_side, 7, Color(CREAM, 0.6))
 		return
+	_buttons.append({"rect": Rect2(qx, QY + 16, QW, _quest_h - 16.0), "kind": "quest_goal", "idx": 0,
+		"tip": "누르면 잠깐 길 안내 화살표가 나온다\nF8: 누를 때만 · 늘 켬 · 끔"})
 	if _quest_prog >= 0.0:
 		_bar(Rect2(qx + 8, QY + _quest_h - 8.0, QW - 52.0, 4), _quest_prog, READY if _quest_prog >= 1.0 else GOLD, Color(1, 1, 1, 0.35))
 
@@ -729,6 +731,7 @@ func _draw_side() -> void:
 		if who_txt != "":
 			_txt(Vector2(r.end.x - 5 - who_w, r.position.y + 21 + k * 11), who_txt, 7, Color(0.6, 1, 0.6), true)
 		var row := Rect2(r.position.x + 2, r.position.y + 13 + k * 11, r.size.x - 4, 11)
+		_buttons.append({"rect": row, "kind": "side_goal", "idx": k, "id": s.get("id", "")})
 		if row.has_point(get_local_mouse_position()) and s.has("detail"):
 			draw_rect(row, Color(1, 0.9, 0.6, 0.12))
 			hover = s["detail"]
@@ -1018,6 +1021,8 @@ func _draw_skill_bar() -> void:
 
 
 func _draw_tooltip(b: Dictionary) -> void:
+	if String(b.get("tip", "")) == "":
+		return
 	var lines: PackedStringArray = String(b["tip"]).split("\n")
 	var w := 0.0
 	for l in lines:

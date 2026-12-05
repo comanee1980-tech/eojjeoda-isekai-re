@@ -19,20 +19,29 @@ static func _store(d: Dictionary) -> void:
 		f.store_string(JSON.stringify(d))
 
 
-## 길 안내(땅의 화살표): 켜고 끄기. settings.json의 "guide"에 남는다(처음엔 켜짐)
-static var _guide := -1
+## 길 안내(땅의 화살표): "click" 할 일·의뢰를 누를 때만 잠깐(처음 값) / "always" 늘 / "off" 끔.
+## settings.json의 "guide_mode"에 남는다.
+const GUIDE_MODES := ["click", "always", "off"]
+const GUIDE_NAMES := {"click": "누를 때만", "always": "늘 켬", "off": "끔"}
+static var _guide := ""
+static func guide_mode() -> String:
+	if _guide == "":
+		var m: String = String(_load().get("guide_mode", "click"))
+		_guide = m if m in GUIDE_MODES else "click"
+	return _guide
+
+
 static func guide_on() -> bool:
-	if _guide < 0:
-		_guide = 1 if _load().get("guide", true) else 0
-	return _guide == 1
+	return guide_mode() != "off"
 
 
 static func toggle_guide() -> String:
-	_guide = 0 if guide_on() else 1
+	_guide = GUIDE_MODES[(GUIDE_MODES.find(guide_mode()) + 1) % GUIDE_MODES.size()]
 	var d := _load()
-	d["guide"] = _guide == 1
+	d.erase("guide")
+	d["guide_mode"] = _guide
 	_store(d)
-	return "길 안내 켬" if _guide == 1 else "길 안내 끔"
+	return "길 안내: " + GUIDE_NAMES[_guide]
 
 
 ## 게임을 켤 때: 지난번 고른 크기와 전체 화면을 되살린다.

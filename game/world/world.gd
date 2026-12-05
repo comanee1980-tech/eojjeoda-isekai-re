@@ -1729,7 +1729,7 @@ func _help_text() -> String:
 				c.skill2_name() if c.knows_skill2() else "(함께 Lv %d 더 오르면 %s)" % [c.SKILL2_AT - c.grown(), c.skill2_name()]]
 		t += "필살기 게이지(동료 칸 위 금색 줄)가 차면 꾹 누를 때 필살기\n"
 	t += "■ 그 밖\nI 가방 · M 지도 · C 물약 · 단추 위에 마우스를 올리면 설명이 나온다 · F3 막힌 곳 보기
-F11 전체 화면 · F10 창 크기 · F9 소리(전체·음악·효과음) · F8 길 안내 켜고 끄기 · V 쉬는 동료 바꾸기 · L 할 일 칸 접기"
+F11 전체 화면 · F10 창 크기 · F9 소리(전체·음악·효과음) · F8 길 안내(누를 때만·늘·끔) · 할 일·마을 의뢰를 누르면 길 안내 · V 쉬는 동료 바꾸기 · L 할 일 칸 접기"
 	return t
 
 
@@ -2478,6 +2478,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				"board_close": _close_board()
 				"auto": _toggle_auto()
 				"quest_fold": hud.toggle_quest()
+				"quest_goal", "side_goal":
+					var tg: Dictionary = {} if b["kind"] == "quest_goal" else Quests.goal_of(self, String(b.get("id", "")))
+					if Screen.guide_mode() == "off":
+						_float_text("길 안내가 꺼져 있다 (F8)", player.global_position + Vector2(-50, -84), Color(0.85, 0.85, 0.85))
+					elif _guide.flash(tg):
+						Sound.play("click", -6.0)
+					else:
+						_float_text("이 근처에서 하면 된다" if not tg.is_empty() else "지금은 안내할 길이 없다", player.global_position + Vector2(-50, -84), Color(0.85, 0.85, 0.85))
 				"lineup_open": _open_lineup()
 				"lineup_close": _close_lineup()
 				"lineup_pick": _lineup_pick(b["idx"])
@@ -2635,6 +2643,13 @@ func _run_shot(arg: String) -> void:
 		flags["q"] = {"z0_jelly": {"s": "on"}, "z0_rats": {"s": "on"}, "z0_letter": {"s": "on"}}
 		var sc: float = get_window().size.x / 640.0
 		Input.warp_mouse(Vector2(60, 161) * sc)
+	if "--depart" in OS.get_cmdline_user_args():
+		# 시험: 1장 떠나기 전(필수 부탁 넷 중 둘은 진행 중) + 젤리 베개 의뢰를 눌러 길 안내
+		flags["step"] = "depart"
+		flags["q"] = {"z0_jelly": {"s": "on"}, "z0_glasses": {"s": "on"}}
+		items["jelly"] = 2
+		print("떠나기 할 일: ", Story.objective(self).replace("\n", " / "))
+		print("젤리 의뢰 길: ", Quests.goal_of(self, "z0_jelly"), " 보임 ", _guide.flash(Quests.goal_of(self, "z0_jelly")))
 	if "--items" in OS.get_cmdline_user_args():
 		# 찾을 물건·떨굼 그림 보기
 		for k in 3:

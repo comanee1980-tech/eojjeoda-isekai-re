@@ -349,7 +349,7 @@ static func active_lines(w: Node) -> Array:
 		if state(w, d["id"]) == "on":
 			var c: int = min(progress(w, d), int(d["need"]))
 			var done := c >= int(d["need"])
-			out.append({"text": "%s  %d/%d" % [d["title"], c, int(d["need"])] if d["kind"] != "fetch" else d["title"] + ("  (찾음)" if done else ""),
+			out.append({"id": d["id"], "text": "%s  %d/%d" % [d["title"], c, int(d["need"])] if d["kind"] != "fetch" else d["title"] + ("  (찾음)" if done else ""),
 				"done": done, "who": d["giver"], "item": d["tgt"] if d["kind"] in ["collect", "fetch", "kill"] else "",
 				"detail": detail(d, c, done)})
 	return out
@@ -379,6 +379,52 @@ static func detail(d: Dictionary, c: int, done: bool) -> Dictionary:
 		parts.append("물약 %d" % int(rw["pot"]))
 	return {"title": d["title"], "giver": d["giver"], "story": " ".join(d.get("offer", [])),
 		"prog": prog, "reward": " · ".join(parts), "done": done}
+
+
+## 할 일에 적는 한 줄: 아직 안 받았으면 누구에게 듣기, 받았으면 개수
+static func short_line(w: Node, d: Dictionary) -> String:
+	if state(w, d["id"]) == "":
+		return "%s의 부탁 듣기" % d["giver"]
+	var c: int = min(progress(w, d), int(d["need"]))
+	if c >= int(d["need"]):
+		return "%s  →  %s에게" % [d["title"], d["giver"]]
+	if d["kind"] == "fetch":
+		return "%s  (아직 못 찾음)" % d["title"]
+	return "%s  %d/%d" % [d["title"], c, int(d["need"])]
+
+
+## 길 안내가 갈 곳: {"area": [구역…], "who": [사람…], "pos": 자리(spot_area 안)}
+static func goal_of(w: Node, id: String) -> Dictionary:
+	var d := find(id)
+	if d.is_empty():
+		return {}
+	var who: Array = []
+	var areas: Array = []
+	if state(w, id) == "" or complete(w, d):
+		who = [d["giver"]]
+	elif d["kind"] == "talk":
+		var got: Array = q(w).get(id, {}).get("got", [])
+		for t: String in d["tgt"]:
+			if not t in got:
+				who.append(t)
+	elif d["kind"] == "fetch" and SPOTS.has(d["tgt"]):
+		return {"area": [SPOTS[d["tgt"]][0]], "pos": SPOTS[d["tgt"]][1], "spot_area": SPOTS[d["tgt"]][0]}
+	else:
+		var kinds: Array = [String(d["tgt"])]
+		if d["kind"] == "collect":          # 그 물건을 떨구는 몬스터들
+			kinds = []
+			for m: String in DROPS:
+				if DROPS[m][0] == d["tgt"]:
+					kinds.append(m)
+		for aid: String in w._areas:
+			for m: Dictionary in w._areas[aid].get("monsters", []):
+				if m.get("kind", "") in kinds and not aid in areas:
+					areas.append(aid)
+	for aid: String in w._areas:
+		for n: Dictionary in w._areas[aid].get("npcs", []):
+			if n["who"] in who and not aid in areas:
+				areas.append(aid)
+	return {"area": areas, "who": who}
 
 
 static func required_left(w: Node) -> Array:

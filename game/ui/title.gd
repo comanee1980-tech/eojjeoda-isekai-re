@@ -397,7 +397,7 @@ func _show_settings() -> void:
 		{"text": "창 크기: %d×%d   (F10)" % [sz.x, sz.y], "on": not full, "act": func() -> void:
 			Screen.next_size()
 			_refresh_settings(2)},
-		{"text": "길 안내 화살표: %s   (F8)" % ("켬" if Screen.guide_on() else "끔"), "act": func() -> void:
+		{"text": "길 안내 화살표: %s   (F8)" % Screen.GUIDE_NAMES[Screen.guide_mode()], "act": func() -> void:
 			Screen.toggle_guide()
 			_refresh_settings(3)},
 		{"text": "돌아가기", "act": _show_main},
