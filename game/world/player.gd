@@ -85,7 +85,11 @@ var _safe := 0.0              ## 남은 무적 시간
 var _roll_rest := 0.0
 var _knock := Vector2.ZERO
 var cool := [0.0, 0.0, 0.0]   ## 기술마다 남은 대기 시간
-var ui_blocks_mouse: Callable ## 마우스가 화면 틀의 단추 위에 있으면 참(그때는 클릭이 베기가 아님)
+var walk_path := PackedVector2Array()   ## 사람을 눌렀을 때 그 앞까지 걸어갈 길(키를 누르면 그만)
+var on_arrive: Callable                 ## 길 끝에 닿으면 부를 것(말 걸기)
+var _path_stuck := 0.0
+var _path_last := Vector2.ZERO
+var ui_blocks_mouse: Callable ##마우스가 화면 틀의 단추 위에 있으면 참(그때는 클릭이 베기가 아님)
 signal status_changed(what: String, on: bool)   ## 독·움찔이 걸리거나 풀렸다(말풍선·도움말)
 
 ## 2장 상태: 독(초마다 피해, 미나리가 풂), 움찔(고함을 듣고 느려지고 칼을 못 휘두름, 루루가 풂),
@@ -159,6 +163,10 @@ func _do_free(delta: float) -> void:
 	var v := Vector2.ZERO
 	if not frozen:
 		v = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if frozen or v.length() > 0.1:
+		walk_path = PackedVector2Array()      # 키보드로 움직이면(또는 대화가 시작되면) 마우스로 정한 길은 그만
+	elif not walk_path.is_empty():
+		v = _follow_path(delta)
 	moving = v.length() > 0.1
 	running = moving and armed and not frozen and Input.is_action_pressed("run") and tired <= 0.0 and sp > 0.0
 	if moving:
@@ -185,6 +193,23 @@ func _do_free(delta: float) -> void:
 		try_skill(_skill_key())
 	elif Input.is_action_just_pressed("attack") and armed and not _mouse_on_ui() and fear <= 0.0:
 		_start_slash(0 if _combo_t > COMBO_GAP else (_combo + 1) % 3)
+
+
+## 사람을 눌러 걸어가는 중: 다음 점 쪽 방향. 다 오면(또는 막혀 멈추면) on_arrive를 부른다
+func _follow_path(delta: float) -> Vector2:
+	while not walk_path.is_empty() and position.distance_to(walk_path[0]) < 6.0:
+		walk_path.remove_at(0)
+	_path_stuck = _path_stuck + delta if _path_last.distance_to(position) < 0.5 else 0.0
+	_path_last = position
+	if walk_path.is_empty() or _path_stuck > 0.4:
+		walk_path = PackedVector2Array()
+		_path_stuck = 0.0
+		if on_arrive.is_valid():
+			var f := on_arrive
+			on_arrive = Callable()
+			f.call_deferred()
+		return Vector2.ZERO
+	return (walk_path[0] - position).normalized()
 
 
 func _mouse_on_ui() -> bool:

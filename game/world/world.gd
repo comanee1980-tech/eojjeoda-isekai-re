@@ -108,6 +108,7 @@ var _kill_text: Label
 var _float_layer: Node2D
 var _slots: Array = []        ## 화면의 동료 칸: {fill, text}
 var _boss_info: Dictionary = {}
+var _hand_cursor := false      ## 마우스가 사람 위에 있어 손가락 모양인가
 var _guide: Node2D             ## 길 안내 점(guide_trail.gd)
 var _boss_back: ColorRect
 var _boss_fill: ColorRect
@@ -424,7 +425,7 @@ func _ready() -> void:
 		s["root"].modulate.a = 0.0
 	hud = Hud.new()
 	ui.add_child(hud)
-	player.ui_blocks_mouse = hud.mouse_on_button
+	player.ui_blocks_mouse = func() -> bool: return hud.mouse_on_button() or npc_under_mouse() != null    # 사람을 누르면 베지 않고 말을 건다
 	box.get_parent().move_child(box, -1)
 
 	_fade = ColorRect.new()
@@ -2221,6 +2222,10 @@ func _process(_delta: float) -> void:
 	hud.set_auto(flags.get("auto_skill", true), not party.is_empty())
 	_update_map()
 	_guide.tick(_delta)
+	var hand: bool = not box.active and not player.frozen and hud.button_at(hud.get_local_mouse_position()).is_empty() and npc_under_mouse() != null
+	if hand != _hand_cursor:            # 사람 위에서는 손가락 모양(누르면 말을 건다)
+		_hand_cursor = hand
+		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if hand else Input.CURSOR_ARROW)
 	if hud.bag_open():
 		hud.show_bag(_bag_data())
 	for p: Variant in pickups:
@@ -2464,6 +2469,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		drink_potion()
 	if event.is_action_pressed("help"):
 		hud.toggle_help(_help_text())
+	# 사람을 마우스로 눌렀다: 가까우면 바로 말을 걸고, 멀면 걸어가서 건다
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not box.active \
+			and hud.button_at(hud.get_local_mouse_position()).is_empty() and not player.frozen and not get_tree().paused:
+		var who: Node2D = npc_under_mouse()
+		if who != null:
+			_click_talk(who)
+			get_viewport().set_input_as_handled()
+			return
 	# 화면 틀의 단추를 마우스로 눌렀다
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not box.active:
 		var b: Dictionary = hud.button_at(hud.get_local_mouse_position())
@@ -2545,6 +2558,38 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact") and _near and not box.active:
 		talk_to(_near)
 		get_viewport().set_input_as_handled()
+
+
+## 마우스 아래의 사람(그림 둘레). 없으면 null
+func npc_under_mouse() -> Node2D:
+	var m := get_global_mouse_position()
+	var best: Node2D = null
+	for n: Node2D in npcs:
+		if not is_instance_valid(n) or not n.visible:
+			continue
+		var r := Rect2(n.position + Vector2(-18, -66), Vector2(36, 72))
+		if r.has_point(m) and (best == null or n.position.y > best.position.y):    # 겹치면 앞(아래)에 선 사람
+			best = n
+	return best
+
+
+func _talk_spot(n: Node2D) -> Vector2:
+	return n.get_meta("talk_at") as Vector2 if n.has_meta("talk_at") else n.position
+
+
+func _click_talk(n: Node2D) -> void:
+	if _talk_spot(n).distance_to(player.position) < TALK_RANGE:
+		player.walk_path = PackedVector2Array()
+		talk_to(n)
+		return
+	# 걸어갈 길: 길 안내와 같은 길찾기로, 그 사람 앞(말 걸 수 있는 거리 안)까지
+	var path: PackedVector2Array = _guide._find_path(player.position, _talk_spot(n) + Vector2(0, 26))
+	if path.size() > 1:
+		path.remove_at(0)
+	player.walk_path = path
+	player.on_arrive = func() -> void:
+		if is_instance_valid(n) and not box.active and _talk_spot(n).distance_to(player.position) < TALK_RANGE + 8.0:
+			talk_to(n)
 
 
 func talk_to(n: Node2D) -> void:
@@ -2843,6 +2888,21 @@ func _run_shot(arg: String) -> void:
 	if "--phone" in OS.get_cmdline_user_args():
 		_open_bag()
 		_open_phone()
+	if "--clicktalk" in OS.get_cmdline_user_args():
+		# 시험: 멀리서 촌장을 마우스로 누른 것처럼: 걸어가서 말을 거는가
+		for n: Node2D in npcs:
+			if n.who == "촌장":
+				var sc: float = get_window().size.x / 640.0
+				Input.warp_mouse(get_viewport().get_canvas_transform() * (n.position + Vector2(0, -30)) * sc)
+				await _wait(0.2)
+				print("누름 시험: 마우스 아래 %s (마우스 %s, 촌장 %s)" % [npc_under_mouse().who if npc_under_mouse() else "없음", get_global_mouse_position().round(), n.position])
+				_click_talk(n)
+				print("누름 시험: 길 점 %d개, 거리 %d" % [player.walk_path.size(), int(player.position.distance_to(n.position))])
+				for i in 60:
+					await _wait(0.1)
+					if box.active:
+						break
+				print("누름 시험: 대화 %s, 자리 %s, 거리 %d, 가까운 사람 %s, 이야기 %s" % [box.active, player.position.round(), int(player.position.distance_to(n.position)), _near.who if _near else "없음", Story.talk(self, n.who)])
 	await _wait(1.5)
 	var out := ProjectSettings.globalize_path("res://").path_join("../_shots")
 	DirAccess.make_dir_recursive_absolute(out)
