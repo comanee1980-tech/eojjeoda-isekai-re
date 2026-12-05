@@ -128,6 +128,7 @@ var ult := 0.0                ## 필살기 게이지 0–100. 싸우면 찬다
 var join_level := 1           ## 합류할 때 주인공 레벨. 함께 오른 만큼 기술이 열린다
 var guard_t := 0.0            ## 돌쇠가 막아서는 남은 시간(이 동안 날아오는 것을 받아 낸다)
 var _guard_dir := Vector2.RIGHT   ## 막아서는 쪽(위협이 오는 쪽)
+var _chase := false           ## 자리로 따라가는 중(멈출 때와 다시 걸을 때 거리를 달리 둔다)
 const SKILL2_AT := 2          ## 둘째 기술: 함께 레벨 2 오르면
 const ULT_AT := 5             ## 필살기: 함께 레벨 5 오르면
 
@@ -339,11 +340,17 @@ func _do_follow(delta: float) -> void:
 			return
 	var goal: Vector2 = leader.position + _w["slot"]
 	var to := goal - position
-	if to.length() > 14.0:
-		var sp: float = SPEED * (1.6 if to.length() > 90.0 else 1.0)
-		_walk(to.normalized() * sp * delta)
-	elif leader.get("facing") != null and not _moving:
-		_facing = leader.facing
+	var dist := to.length()
+	if dist > (6.0 if _chase else 16.0):
+		_chase = true
+		# 멀수록 빨리 걷는다(24픽셀이면 제 걸음). 주인공과 같은 빠르기가 되는 거리에서 나란히 걸어서
+		# 따라붙었다 멈췄다를 되풀이하지 않는다(걷는 그림과 선 그림이 번갈아 깜빡이면 흐려 보인다)
+		var sp: float = SPEED * clampf(dist / 24.0, 0.35, 1.6)
+		_walk(to.normalized() * minf(sp * delta, dist))
+	else:
+		_chase = false
+		if leader.get("facing") != null and not _moving:
+			_facing = leader.facing
 
 
 func _do_act(delta: float, duty: bool) -> void:
