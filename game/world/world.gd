@@ -108,6 +108,9 @@ var _kill_text: Label
 var _float_layer: Node2D
 var _slots: Array = []        ## 화면의 동료 칸: {fill, text}
 var _boss_info: Dictionary = {}
+var _right_held := false       ## 오른쪽 단추를 누른 채인가(끌면 따라간다)
+var _repath := 0.0
+var _walk_goal := Vector2.INF
 var _hand_cursor := false      ## 마우스가 사람 위에 있어 손가락 모양인가
 var _guide: Node2D             ## 길 안내 점(guide_trail.gd)
 var _boss_back: ColorRect
@@ -2222,6 +2225,12 @@ func _process(_delta: float) -> void:
 	hud.set_auto(flags.get("auto_skill", true), not party.is_empty())
 	_update_map()
 	_guide.tick(_delta)
+	if _right_held:                       # 오른쪽을 누른 채 끄는 중: 마우스 자리로 길을 다시 잡는다
+		_repath -= _delta
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or box.active or player.frozen:
+			_right_held = false
+		elif _repath <= 0.0 and get_global_mouse_position().distance_to(_walk_goal) > 12.0:
+			walk_to(get_global_mouse_position(), false)
 	var hand: bool = not box.active and not player.frozen and hud.button_at(hud.get_local_mouse_position()).is_empty() and npc_under_mouse() != null
 	if hand != _hand_cursor:            # 사람 위에서는 손가락 모양(누르면 말을 건다)
 		_hand_cursor = hand
@@ -2469,6 +2478,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		drink_potion()
 	if event.is_action_pressed("help"):
 		hud.toggle_help(_help_text())
+	# 오른쪽 클릭: 그 자리까지 걸어간다(누른 채 끌면 계속 따라간다). 사람 위면 말을 건다
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		_right_held = event.pressed
+		if event.pressed and not box.active and not player.frozen and not get_tree().paused \
+				and hud.button_at(hud.get_local_mouse_position()).is_empty():
+			var who2: Node2D = npc_under_mouse()
+			if who2 != null:
+				_right_held = false
+				_click_talk(who2)
+			else:
+				walk_to(get_global_mouse_position(), true)
+			get_viewport().set_input_as_handled()
+			return
 	# 사람을 마우스로 눌렀다: 가까우면 바로 말을 걸고, 멀면 걸어가서 건다
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not box.active \
 			and hud.button_at(hud.get_local_mouse_position()).is_empty() and not player.frozen and not get_tree().paused:
@@ -2558,6 +2580,38 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact") and _near and not box.active:
 		talk_to(_near)
 		get_viewport().set_input_as_handled()
+
+
+## 마우스 오른쪽으로 누른 자리까지 걸어간다(벽은 길찾기로 돌아간다). mark면 누른 자리에 고리를 잠깐 띄운다
+func walk_to(p: Vector2, mark: bool) -> void:
+	_walk_goal = p
+	_repath = 0.15
+	var path: PackedVector2Array = _guide._find_path(player.position, p)
+	if path.size() > 1:
+		path.remove_at(0)
+	player.on_arrive = Callable()
+	player.walk_path = path
+	if mark:
+		var m := ClickMark.new()
+		m.position = path[path.size() - 1] if not path.is_empty() else p
+		m.z_index = -8
+		add_child(m)
+
+
+## 누른 자리 표시: 작아지며 사라지는 고리
+class ClickMark extends Node2D:
+	var t := 0.0
+	func _process(delta: float) -> void:
+		t += delta
+		if t >= 0.45:
+			queue_free()
+		queue_redraw()
+	func _draw() -> void:
+		var k := t / 0.45
+		var r := lerpf(14.0, 4.0, k)
+		var a := 1.0 - k
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 24, Color(0, 0, 0, 0.55 * a), 4.0)
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 24, Color(1, 0.95, 0.7, a), 2.0)
 
 
 ## 마우스 아래의 사람(그림 둘레). 없으면 null
@@ -2888,6 +2942,18 @@ func _run_shot(arg: String) -> void:
 	if "--phone" in OS.get_cmdline_user_args():
 		_open_bag()
 		_open_phone()
+	for a_: String in OS.get_cmdline_user_args():
+		if a_.begins_with("--rightwalk="):
+			# 시험: 오른쪽 클릭으로 그 자리까지 걷기 "--rightwalk=x,y"
+			var xy2 := a_.trim_prefix("--rightwalk=").split(",")
+			var goal := Vector2(float(xy2[0]), float(xy2[1]))
+			walk_to(goal, true)
+			print("오른쪽 걷기: 길 점 %d개" % player.walk_path.size())
+			for i in 200:
+				await _wait(0.1)
+				if player.walk_path.is_empty():
+					break
+			print("오른쪽 걷기: 도착 %s, 자리 %s, 목표까지 %d" % [player.walk_path.is_empty(), player.position.round(), int(player.position.distance_to(goal))])
 	if "--clicktalk" in OS.get_cmdline_user_args():
 		# 시험: 멀리서 촌장을 마우스로 누른 것처럼: 걸어가서 말을 거는가
 		for n: Node2D in npcs:
