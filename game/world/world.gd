@@ -81,6 +81,7 @@ var area_id := ""             ## 지금 있는 구역
 var monsters: Array = []
 var kills := {}               ## 종류별로 쓰러뜨린 수 (저장됨)
 var gold := 0
+var play_sec := 0.0          ## 이 저장으로 논 시간(초). 메뉴로 멈춘 동안은 세지 않는다
 var items := {"pot": 3}       ## 물건 id -> 개수 (물약 "pot" 포함)
 var pickups: Array = []       ## 지금 구역에 놓인 주울 물건
 var board_open := false
@@ -477,6 +478,7 @@ func _ready() -> void:
 			player.exp = int(s.get("exp", 0))
 			player.learned = s.get("learned", {})
 			gold = int(s.get("gold", 0))
+			play_sec = float(s.get("play_sec", 0.0))
 			items = s.get("items", {"pot": 3})
 			player.set_level(int(s.get("level", 1)))
 			player.hp = player.max_hp
@@ -2184,6 +2186,7 @@ func go_to(exit: Dictionary) -> void:
 
 
 func _process(_delta: float) -> void:
+	play_sec += _delta
 	for k: int in _hold.keys():
 		_hold[k]["t"] += _delta
 		if not _hold[k]["fired"] and _hold[k]["t"] >= 0.35:
@@ -2722,7 +2725,7 @@ func _save() -> void:
 	if not _test:
 		Util.save_game({"area": area_id, "x": player.position.x, "y": player.position.y, "talked": talked, "kills": kills, "flags": flags,
 			"level": player.level, "exp": player.exp, "learned": player.learned,
-			"gold": gold, "items": items})
+			"gold": gold, "items": items, "play_sec": play_sec})
 		_saved_toast()
 
 
@@ -2771,6 +2774,7 @@ func open_game_menu() -> void:
 	Sound.play("win_open", -8.0)
 	_menu = preload("res://ui/game_menu.gd").new()
 	hud.get_parent().add_child(_menu)
+	_menu.note("플레이 시간 " + Util.play_time(play_sec))
 	get_tree().paused = true
 	_menu.closed.connect(func() -> void: get_tree().paused = false)
 	_menu.picked.connect(_menu_pick)

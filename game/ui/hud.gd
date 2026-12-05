@@ -935,7 +935,7 @@ func _draw_member_skills(i: int, m: Dictionary) -> void:
 		rows.append({"kind": "skill", "cap": key + "꾹", "name": "★" + m["ult_name"], "ok": true, "cost": "",
 			"tip": "필살기 · %s\n%s 키를 꾹 누르거나 이 단추를 누른다.\n%s" % [m["ult_name"], key, m.get("ult_desc", "")]})
 	elif m.get("skill2", "") != "" and not m.get("s2known", true):
-		rows.append({"kind": "locked", "cap": key + "꾹", "name": "%s · 함께 Lv %d 더" % [m["skill2"], int(m.get("s2left", 0))], "ok": false, "cost": "",
+		rows.append({"kind": "locked", "cap": key + "꾹", "name": m["skill2"], "ok": false, "cost": "Lv+%d" % int(m.get("s2left", 0)),
 			"tip": "%s · %s (아직 못 익힘)\n주인공과 함께 레벨이 %d 더 오르면 익힌다.\n%s" % [m["name"], m["skill2"], int(m.get("s2left", 0)), m.get("skill2_desc", "")]})
 	elif m.get("skill2", "") != "":
 		rows.append({"kind": "skill", "cap": key + "꾹", "name": m["skill2"], "ok": m.get("s2ok", false), "cost": m.get("s2cost_txt", ""),
@@ -950,7 +950,7 @@ func _draw_member_skills(i: int, m: Dictionary) -> void:
 		_keycap(Rect2(rr.position + Vector2(1, 1), Vector2(capw, 10)), row["cap"], row["ok"])
 		_txt(rr.position + Vector2(capw + 4, 10), row["name"], 8, CREAM if row["ok"] else Color(0.6, 0.57, 0.53))
 		if row["cost"] != "":
-			_txt(Vector2(rr.end.x - 30, rr.position.y + 10), row["cost"], 7, (SP_HI if m.get("res_kind", "sp") == "sp" else MP_HI) if row["ok"] else Color(1, 0.45, 0.4), true, 27, HORIZONTAL_ALIGNMENT_RIGHT)
+			_txt(Vector2(rr.end.x - 30, rr.position.y + 10), row["cost"], 7, (SP_HI if m.get("res_kind", "sp") == "sp" else MP_HI) if row["ok"] else (Color(0.62, 0.58, 0.52) if row["kind"] == "locked" else Color(1, 0.45, 0.4)), true, 27, HORIZONTAL_ALIGNMENT_RIGHT)
 		_buttons.append({"rect": rr, "kind": row["kind"], "idx": i, "tip": row["tip"]})
 
 

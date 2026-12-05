@@ -105,6 +105,7 @@ const DIRS := [["R", false], ["DR", false], ["D", false], ["DR", true], ["R", tr
 const F := 96
 const Sound := preload("res://core/sound.gd")
 const SPEED := 108.0
+const BASIC_CUT := 0.5        ## 평소 공격 피해 배율(기술·지시는 그대로). 동료만으로 다 잡혀 주인공이 할 일이 없어서 줄임
 
 signal event(who: String, what: String)     ## 말풍선을 띄울 일: "빗나감", "맞음", "지시"
 signal skill_used(who: String, skill: String, ult: bool)   ## 둘째 기술·필살기를 썼다(화면에 이름을 띄움)
@@ -481,6 +482,8 @@ func _strike(duty: bool) -> void:
 		skill_hit.emit({"minari": "cure", "lulu": "cheer", "nana": "find"}[id], leader.global_position, Vector2.ZERO)
 		return
 	var dmg: int = (int(_w["duty_damage"]) if duty else int(_w["damage"])) + bonus()
+	if not duty:
+		dmg = maxi(1, int(round(dmg * BASIC_CUT)))    # 평소 공격은 거들기만: 잡는 건 주인공 몫
 	if _w["ranged"]:
 		var sure: bool = duty or randf() >= float(_w["miss"])
 		shoot.call(global_position + Vector2(0, -24), _foe, dmg, sure, duty, id)

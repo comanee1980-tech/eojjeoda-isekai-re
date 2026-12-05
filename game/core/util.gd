@@ -141,6 +141,14 @@ static func erase_save(k: int) -> void:
 		DirAccess.remove_absolute(save_path(k))
 
 
+## 플레이 시간 글: 3725초 -> "1시간 2분", 300초 -> "5분"
+static func play_time(sec: float) -> String:
+	var m := int(sec / 60.0)
+	if m < 60:
+		return "%d분" % m
+	return "%d시간 %d분" % [m / 60, m % 60]
+
+
 ## 앞말의 받침에 맞춰 조사를 붙인다. josa("회전 베기", "을", "를") -> "회전 베기를"
 static func josa(word: String, with_batchim: String, without: String) -> String:
 	if word.is_empty():

@@ -352,7 +352,10 @@ func _slot_text(d: Dictionary) -> String:
 	var head := "엔딩 뒤" if flags.get("c12_done", false) else "%d장" % ch
 	if Util.is_demo() and Util.demo_over(flags):
 		head = "체험판 끝"
-	return "%s · %s · Lv %d   %s" % [head, place, int(d.get("level", 1)), when]
+	var played := ""
+	if d.has("play_sec"):           # 플레이 시간을 세기 전의 저장에는 없다
+		played = " · " + Util.play_time(float(d["play_sec"]))
+	return "%s · %s · Lv %d%s   %s" % [head, place, int(d.get("level", 1)), played, when]
 
 
 func _chapter(flags: Dictionary) -> int:
