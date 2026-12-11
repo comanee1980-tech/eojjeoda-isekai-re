@@ -8,6 +8,7 @@ extends RefCounted
 const DIRS := ["res://sound/sfx", "res://sound/gen"]
 const BGM := "res://sound/bgm"
 const KINDS := ["master", "music", "sfx"]
+const ONCE := ["27_ending_song"]          ## 되풀이하지 않고 한 번만 트는 곡(노래 엔딩곡)
 const POOL := 12
 
 static var _node: Node
@@ -18,6 +19,7 @@ static var _players: Array = []
 static var _next := 0
 static var _bgm: Array = []    # 음악 플레이어 둘(번갈아 겹쳐 바꿈)
 static var _bgm_on := 0
+static var _fades: Array = []    # 지금 겹쳐 바꾸는 중인 트윈들
 static var _bgm_name := ""
 static var _vol := {}           # 종류 → 0.0~1.0
 static var _mute := {}          # 종류 → 끔
@@ -191,9 +193,16 @@ static func music(name: String, vol: float = -6.0) -> void:
 	var old: AudioStreamPlayer = _bgm[_bgm_on]
 	_bgm_on = 1 - _bgm_on
 	var cur: AudioStreamPlayer = _bgm[_bgm_on]
+	for t: Tween in _fades:                 # 앞서 바꾸던 것이 남아 있으면 끊는다(1.2초 안에 또 바꾸면 새 곡이 꺼지던 것)
+		if t != null and t.is_valid():
+			t.kill()
+	_fades.clear()
 	var tw := _node.create_tween().set_parallel(true)
 	tw.tween_property(old, "volume_db", -80.0, 1.2)
-	tw.chain().tween_callback(old.stop)
+	tw.chain().tween_callback(func() -> void:
+		if _bgm[_bgm_on] != old:
+			old.stop())
+	_fades.append(tw)
 	if name == "":
 		return
 	var paths := _bgm_paths(name)
@@ -201,15 +210,18 @@ static func music(name: String, vol: float = -6.0) -> void:
 		return
 	var path: String = paths[randi() % paths.size()]
 	var s: AudioStream = _stream(path)
+	var loop := not name in ONCE
 	if s is AudioStreamMP3:
-		(s as AudioStreamMP3).loop = true
+		(s as AudioStreamMP3).loop = loop
 	elif s is AudioStreamOggVorbis:
-		(s as AudioStreamOggVorbis).loop = true
+		(s as AudioStreamOggVorbis).loop = loop
 	cur.stream = s
 	cur.volume_db = -40.0
 	cur.play()
 	cur.set_meta("vol", vol)
-	_node.create_tween().tween_property(cur, "volume_db", vol + linear_to_db(maxf(music_gain(), 0.0001)), 1.2)
+	var up := _node.create_tween()
+	up.tween_property(cur, "volume_db", vol + linear_to_db(maxf(music_gain(), 0.0001)), 1.2)
+	_fades.append(up)
 
 
 ## 처음 있는 곡 이름(없으면 "").
@@ -262,6 +274,14 @@ static func scene(names: Array) -> void:
 
 static func music_name() -> String:
 	return _bgm_name
+
+
+## 지금 트는 곡의 길이(초). 없으면 0.
+static func music_length() -> float:
+	if not _ensure():
+		return 0.0
+	var cur: AudioStreamPlayer = _bgm[_bgm_on]
+	return cur.stream.get_length() if cur.stream != null else 0.0
 
 
 static func _load() -> Dictionary:

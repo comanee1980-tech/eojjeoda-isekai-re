@@ -717,6 +717,9 @@ func _ready() -> void:
 	elif "--story12" in args:
 		_test = true
 		_run_story12()
+	elif "--credits" in args:
+		_test = true
+		_run_credits()
 	elif story_run:
 		_test = true
 		_run_story()
@@ -2397,6 +2400,11 @@ func _f_hint(name: String) -> String:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _credits_on:
+		if (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventMouseButton and event.pressed):
+			_credits_skip = true
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("interact") and _prompt.visible and not flags.get("f_known", false):
 		flags["f_known"] = true            # F를 알았다: 다음부터는 이름만
 	# 화면 크기는 창이 열려 있든 대화 중이든 늘 바꿀 수 있다
@@ -9136,7 +9144,7 @@ func _epilogue12() -> void:
 
 func _the_end12() -> void:
 	player.frozen = true
-	Sound.scene(["26_credits", "01_theme"])
+	Sound.scene(["27_ending_song", "26_credits", "01_theme"])
 	_hide_form8()
 	var parts := _end12.split("\"")
 	var name := ("「%s」 엔딩" % parts[1]) if parts.size() >= 3 else ""
@@ -9152,6 +9160,7 @@ func _the_end12() -> void:
 	tw.tween_interval(3.0)
 	tw.tween_property(_end_text, "modulate:a", 0.0, 1.2)
 	await tw.finished
+	await _credits12()
 	await _fade_to(1.0, 0.8)
 	_drop_pic12()
 	hud.show_phone({})
@@ -9167,6 +9176,119 @@ func _the_end12() -> void:
 	player.frozen = false
 	hud.show_tip("엔딩 뒤에도", "엔딩을 봤습니다. 이세계는 그대로 남아 있어 계속 돌아다닐 수 있습니다.")
 	_save()
+
+
+## 크레딧: 엔딩곡이 끝날 때까지 아래에서 위로 올라간다. 아무 키나 마우스로 건너뛴다.
+const CREDITS12 := """어쩌다 이세계 Re
+
+
+만든 곳
+IsekaiCompany
+
+
+함께 걸은 사람들
+철수 · 봉구 · 미나리 · 루루
+나나 · 돌쇠 · 꾸벅
+그리고 뭉게
+
+
+엔딩곡
+「다녀오겠습니다」
+(Suno로 만듦)
+
+
+배경음악
+Suno로 만듦
+
+
+효과음
+ElevenLabs로 만듦
+OpenGameArt CC0
+artisticdude · rubberduck · Kenney
+JaggedStone · TinyWorlds · thimras
+
+
+글꼴
+던파 비트비트체 v2 (네오플)
+
+
+엔진
+Godot Engine
+© Juan Linietsky, Ariel Manzur
+and contributors (MIT)
+
+
+
+
+그리고
+
+끝까지 읽어 준 당신
+
+
+
+
+다녀와!"""
+
+var _credits_skip := false
+var _credits_on := false
+
+
+func _credits12() -> void:
+	var ui: Node = _end_text.get_parent()
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.0)
+	dim.size = Vector2(640, 360)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.z_index = 22             # 한 장 그림(_cover 5)·검은 막(_fade 20) 위
+	ui.add_child(dim)
+	var lab := Util.label(14, Color(1, 0.97, 0.85))
+	lab.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.05))
+	lab.add_theme_constant_override("outline_size", 6)
+	lab.add_theme_constant_override("line_spacing", -2)
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.size = Vector2(640, 10)
+	lab.text = CREDITS12
+	lab.z_index = 23
+	ui.add_child(lab)
+	lab.reset_size()
+	lab.size.x = 640
+	var h := lab.get_combined_minimum_size().y
+	lab.position = Vector2(0, 360)
+	var dur := Sound.music_length() - 18.0 if Sound.music_name() == "27_ending_song" else 0.0
+	if dur < 60.0:
+		dur = 90.0
+	create_tween().tween_property(dim, "color:a", 0.55, 1.5)
+	_credits_skip = false
+	_credits_on = true
+	var tw := create_tween()
+	tw.tween_property(lab, "position:y", 180.0 - h + 8.0, dur)     # 마지막 줄 「다녀와!」가 화면 가운데에서 멈춘다
+	tw.tween_interval(4.0)
+	while tw.is_running() and not _credits_skip:
+		await get_tree().process_frame
+	tw.kill()
+	_credits_on = false
+	var out := create_tween().set_parallel(true)
+	out.tween_property(lab, "modulate:a", 0.0, 1.0)
+	out.tween_property(dim, "color:a", 0.0, 1.0)
+	await out.finished
+	lab.queue_free()
+	dim.queue_free()
+
+
+## 시험: 크레딧만 돌려 보고 몇 장 찍는다(-- --credits)
+func _run_credits() -> void:
+	await get_tree().create_timer(1.0).timeout
+	Sound.scene(["27_ending_song", "26_credits"])
+	await get_tree().create_timer(1.5).timeout
+	print("크레딧 곡: ", Sound.music_name(), " 길이 ", Sound.music_length())
+	_credits12()
+	for i in 6:
+		await get_tree().create_timer(4.0 if i == 0 else 30.0).timeout
+		_shot("res://../_shots", "credits_%d" % i)
+	_credits_skip = true
+	await get_tree().create_timer(2.0).timeout
+	print("크레딧 끝: ", _credits_on)
+	get_tree().quit()
 
 
 ## 12장 대본의 연출 줄
