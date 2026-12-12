@@ -100,17 +100,19 @@ static func apply(w: Node) -> void:
 	w.player.set_outfit("_".join(parts))
 
 
-static func equip(w: Node, id: String) -> void:
+## 찬다. 정말 바꿔 찼으면 true(새벽빛 검·갑옷을 정한 뒤에는 거절하고 까닭을 띄운다)
+static func equip(w: Node, id: String) -> bool:
 	if not GEAR.has(id) or not id in owned(w):
-		return
+		return false
 	if GEAR[id]["slot"] == "weapon" and id != "dawnsword" and w.flags.get("dawn_sword", false):
 		w._float_text("새벽빛 검을 들기로 했다. 출근용 검은 허리에 있다", w.player.global_position + Vector2(-110, -96), Color(0.9, 0.9, 0.9))
-		return
+		return false
 	if GEAR[id]["slot"] == "armor" and id != "dawn" and w.flags.get("dawn_armor", false):
 		w._float_text("새벽빛 갑옷은 주인을 만날 때까지 입고 가기로 했다", w.player.global_position + Vector2(-110, -96), Color(0.9, 0.9, 0.9))
-		return
+		return false
 	gear(w)[GEAR[id]["slot"]] = id
 	apply(w)
+	return true
 
 
 ## 상점 창의 줄들. tab: "buy" 사기, "sell" 팔기
@@ -150,15 +152,15 @@ static func buy(w: Node, i: int) -> String:
 	var id: String = stock[i]
 	var price: int = PRICE[id]
 	if GEAR.has(id) and id in owned(w):
-		equip(w, id)
-		return "%s 찼다" % Util.josa(name_of(id), "을", "를")
+		return "%s 찼다" % Util.josa(name_of(id), "을", "를") if equip(w, id) else ""
 	if w.gold < price:
 		return "돈이 모자란다 (%d골드 더)" % (price - w.gold)
 	w.gold -= price
 	if GEAR.has(id):
 		owned(w).append(id)
-		equip(w, id)
-		return "%s 사서 바로 찼다" % Util.josa(name_of(id), "을", "를")
+		if equip(w, id):
+			return "%s 사서 바로 찼다" % Util.josa(name_of(id), "을", "를")
+		return "%s 사서 가방에 넣었다" % Util.josa(name_of(id), "을", "를")
 	w.items[id] = int(w.items.get(id, 0)) + 1
 	return "%s 1개를 샀다" % name_of(id)
 

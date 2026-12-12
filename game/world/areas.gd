@@ -202,7 +202,7 @@ static func all() -> Dictionary:
 				{"kind": "cactus", "pos": Vector2(1650, 950)},
 			],
 			"exits": [
-				{"rect": Rect2(0, 480, 50, 100), "to": "morel", "at": Vector2(1860, 560), "face": 4},
+				{"rect": Rect2(0, 480, 50, 100), "to": "morel", "at": Vector2(1790, 655), "face": 4},
 				{"rect": Rect2(1870, 470, 50, 100), "to": "oasis", "at": Vector2(60, 555), "face": 0},
 			],
 		},
@@ -304,7 +304,7 @@ static func all() -> Dictionary:
 				{"kind": "penguin", "pos": Vector2(900, 880)},
 			],
 			"exits": [
-				{"rect": Rect2(0, 470, 44, 110), "to": "oasis", "at": Vector2(1830, 520), "face": 4},
+				{"rect": Rect2(0, 470, 44, 110), "to": "oasis", "at": Vector2(1760, 545), "face": 4},
 				{"rect": Rect2(1876, 450, 44, 110), "to": "termen", "at": Vector2(70, 560), "face": 0},
 			],
 		},
@@ -525,8 +525,8 @@ static func all() -> Dictionary:
 			"chimneys": [], "lamps": [],
 			"spots": {"bonfire": Vector2(850, 510), "bonfire_rect": Rect2(715, 415, 275, 190), "gate": Vector2(150, 548)},
 			"exits": [
-				{"rect": Rect2(0, 528, 20, 40), "to": "waitshore", "at": Vector2(1860, 492), "face": 4},
-				{"rect": Rect2(1900, 528, 20, 44), "to": "highway", "at": Vector2(60, 545), "face": 0,
+				{"rect": Rect2(0, 528, 40, 40), "to": "waitshore", "at": Vector2(1860, 492), "face": 4},
+				{"rect": Rect2(1880, 528, 40, 44), "to": "highway", "at": Vector2(60, 545), "face": 0,
 					"need": "c6_highway", "why": "가도로 가기 전에 마을 일을 먼저 보자"},
 				{"rect": Rect2(920, 1060, 56, 20), "to": "garlic", "at": Vector2(958, 60), "face": 2},
 			],
@@ -557,7 +557,7 @@ static func all() -> Dictionary:
 				{"kind": "boar", "pos": Vector2(1600, 230)}, {"kind": "boar", "pos": Vector2(480, 880)}, {"kind": "boar", "pos": Vector2(1250, 700)},
 				{"kind": "boar", "pos": Vector2(1380, 820)}, {"kind": "boar", "pos": Vector2(1780, 600)},
 			],
-			"exits": [{"rect": Rect2(924, 0, 68, 24), "to": "waitvil", "at": Vector2(948, 1030), "face": 6}],
+			"exits": [{"rect": Rect2(924, 0, 68, 52), "to": "waitvil", "at": Vector2(948, 1030), "face": 6}],
 		},
 		"highway": {
 			"name": "동쪽 가도",
@@ -625,7 +625,7 @@ static func all() -> Dictionary:
 			"spots": {"desk": Vector2(959, 470), "chair": Vector2(959, 652), "door": Vector2(959, 960)},
 			"monsters": [],
 			"exits": [
-				{"rect": Rect2(915, 1050, 90, 30), "to": "archive", "at": Vector2(1660, 930), "face": 0},
+				{"rect": Rect2(915, 1050, 90, 30), "to": "archive", "at": Vector2(1660, 984), "face": 0},
 			],
 			"npcs": [],
 		},
@@ -718,7 +718,7 @@ static func all() -> Dictionary:
 			"chimneys": [], "lamps": [],
 			"spots": {"bureau": Vector2(1525, 610)},
 			"exits": [
-				{"rect": Rect2(0, 600, 24, 120), "to": "checkpoint", "at": Vector2(1480, 745), "face": 4},
+				{"rect": Rect2(0, 600, 40, 120), "to": "checkpoint", "at": Vector2(1480, 745), "face": 4},
 				{"rect": Rect2(1480, 572, 90, 24), "to": "hall", "at": Vector2(955, 990), "face": 6,
 					"need": "c7_hall", "why": "전입 관리국. 들어가기 전에 둘러보자"},
 				{"rect": Rect2(560, 118, 120, 30), "to": "palace", "at": Vector2(110, 540), "face": 0,
@@ -741,7 +741,7 @@ static func all() -> Dictionary:
 			"start": Vector2(110, 540),
 			"chimneys": [], "lamps": [], "npcs": [], "spots": {},
 			"exits": [
-				{"rect": Rect2(0, 480, 24, 120), "to": "capital", "at": Vector2(620, 210), "face": 2},
+				{"rect": Rect2(0, 480, 40, 120), "to": "capital", "at": Vector2(620, 210), "face": 2},
 				{"rect": Rect2(1820, 470, 60, 110), "to": "palhall", "at": Vector2(90, 540), "face": 0,
 					"need": "c10_sneak", "why": "왕궁 옆문"},
 			],
@@ -754,7 +754,7 @@ static func all() -> Dictionary:
 			"start": Vector2(90, 540),
 			"chimneys": [], "lamps": [], "npcs": [], "spots": {},
 			"exits": [
-				{"rect": Rect2(0, 480, 24, 120), "to": "palace", "at": Vector2(1780, 525), "face": 4},
+				{"rect": Rect2(0, 480, 40, 120), "to": "palace", "at": Vector2(1780, 525), "face": 4},
 				{"rect": Rect2(1700, 266, 90, 24), "to": "luluroom", "at": Vector2(960, 960), "face": 6,
 					"need": "c10_hall", "why": "루루의 방"},
 			],

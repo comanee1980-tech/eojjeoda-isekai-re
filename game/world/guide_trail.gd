@@ -64,7 +64,7 @@ func _find_goal() -> Vector2:
 	if tg.has("pos") and tg.get("spot_area", "") == w.area_id:
 		return tg["pos"]
 	for n: Node2D in w.npcs:
-		if n.who in tg.get("who", []) and not _tg.is_empty():
+		if n.who in tg.get("who", []):
 			return (n.get_meta("talk_at") as Vector2) if n.has_meta("talk_at") else n.position + Vector2(0, 24)
 	if not _tg.is_empty() and w.area_id in areas and not tg.has("pos") and tg.get("who", []).is_empty():
 		return Vector2.INF          # 이미 사냥터에 와 있다
@@ -85,7 +85,7 @@ func _find_goal() -> Vector2:
 		c -= dir * 30.0       # 화면 끝보다 조금 안쪽(걸을 수 있는 곳)
 		if best == Vector2.INF or w.player.position.distance_to(c) < w.player.position.distance_to(best):
 			best = c
-	if best == Vector2.INF and not _tg.is_empty():
+	if best == Vector2.INF and not (w.area_id in areas):      # 목표 구역이 두 칸 넘게 떨어져 있다
 		best = _hop(areas)
 	return best
 

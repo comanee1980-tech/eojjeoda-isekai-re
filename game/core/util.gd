@@ -8,6 +8,8 @@ const SAVE_VERSION := 1
 static var _font: Font
 static var slot := 1           ## 지금 쓰는 저장 칸(첫 화면에서 고름)
 static var fresh := false      ## 첫 화면에서 「새로 시작」을 골랐다
+static var from_title := false ## 첫 화면에서 칸을 골라 들어왔다(그러면 시험 인자 --new는 안 본다)
+static var new_asked := false  ## 「처음부터실행」의 칸 고르기를 이미 열었다
 
 
 ## 한글 글꼴: 던파 비트비트체 v2(네오플, fonts/DNFBitBitv2.ttf). 없는 글자는 맑은 고딕으로.
@@ -121,24 +123,59 @@ static func migrate_save() -> void:
 		DirAccess.copy_absolute(SAVE_PATH, save_path(1))
 
 
-static func save_game(data: Dictionary) -> void:
+## 저장: 임시 파일에 쓰고 다시 읽어 확인한 뒤 바꿔 넣는다. 예전 것은 .bak으로 남긴다. 실패하면 false.
+static func save_game(data: Dictionary) -> bool:
 	data["version"] = SAVE_VERSION
 	data["saved_at"] = Time.get_datetime_string_from_system(false, true)
-	var f := FileAccess.open(save_path(), FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(data))
+	var path := save_path()
+	var tmp := path + ".tmp"
+	var text := JSON.stringify(data)
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		push_error("저장 못 함(열기): %s %s" % [tmp, error_string(FileAccess.get_open_error())])
+		return false
+	f.store_string(text)
+	f.close()
+	var back: Variant = JSON.parse_string(FileAccess.get_file_as_string(tmp))
+	if not (back is Dictionary and (back as Dictionary).has("flags")):
+		push_error("저장 못 함(확인): " + tmp)
+		DirAccess.remove_absolute(tmp)
+		return false
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path + ".bak")
+		if DirAccess.rename_absolute(path, path + ".bak") != OK:
+			push_error("저장 못 함(백업): " + path)
+			DirAccess.remove_absolute(tmp)
+			return false
+	if DirAccess.rename_absolute(tmp, path) != OK:
+		push_error("저장 못 함(바꿔 넣기): " + path)
+		if FileAccess.file_exists(path + ".bak") and not FileAccess.file_exists(path):
+			DirAccess.rename_absolute(path + ".bak", path)
+		return false
+	return true
 
 
+## 불러오기: 본 파일이 깨졌으면 바로 전 것(.bak)으로
 static func load_game(k: int = 0) -> Dictionary:
-	if not FileAccess.file_exists(save_path(k)):
-		return {}
-	var d: Variant = read_json(save_path(k))
-	return d if d is Dictionary else {}
+	var path := save_path(k)
+	for p: String in [path, path + ".bak"]:
+		if FileAccess.file_exists(p):
+			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
+			if d is Dictionary and (d as Dictionary).has("flags"):
+				return d
+	return {}
+
+
+## 그 칸에 파일은 있는데 읽을 수 없다(빈 칸과 구별)
+static func save_broken(k: int) -> bool:
+	var path := save_path(k)
+	return (FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak")) and load_game(k).is_empty()
 
 
 static func erase_save(k: int) -> void:
-	if FileAccess.file_exists(save_path(k)):
-		DirAccess.remove_absolute(save_path(k))
+	for p: String in [save_path(k), save_path(k) + ".bak", save_path(k) + ".tmp"]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
 
 
 ## 플레이 시간 글: 3725초 -> "1시간 2분", 300초 -> "5분"

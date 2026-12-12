@@ -449,7 +449,7 @@ func _ready() -> void:
 		flags["join_lv_bonggu"] = -10
 	elif not story_run:
 		var s := Util.load_game()
-		if s.get("flags", {}).has("step") and "--new" not in args and not Util.fresh:
+		if s.get("flags", {}).has("step") and ("--new" not in args or Util.from_title) and not Util.fresh:
 			talked = s.get("talked", {})
 			kills = s.get("kills", {})
 			flags = s.get("flags", {})
@@ -475,6 +475,10 @@ func _ready() -> void:
 				_ch12_pending = true                # 12-1·12-2 컷신 도중의 저장: 처음부터
 			if flags.get("step", "") in ["c12_last", "c12_ending"]:
 				flags["step"] = "c12_desk"          # 마지막 한 장·엔딩 도중의 저장: 창구로
+			# 예전 저장: 보스를 쓰러뜨린 뒤 승리 대화 중에 꺼서 다음 단계로 못 넘어간 것
+			for old: Array in [["boss", "boss_kingslime", "kingslime"], ["c2_boss", "boss_shroomking", "shroomking"], ["c10_boss", "boss_gyeoksik", "gyeoksik"]]:
+				if flags.get("step", "") == old[0] and flags.get(old[1], false) and not flags.has("boss_win"):
+					flags["boss_win"] = old[2]
 			player.exp = int(s.get("exp", 0))
 			player.learned = s.get("learned", {})
 			gold = int(s.get("gold", 0))
@@ -488,6 +492,48 @@ func _ready() -> void:
 			if flags.get("step", "") == "c8_archive" and start_area == "hall":
 				start_area = "archive"
 				start_pos = _areas["archive"]["start"]
+			# 다른 장의 컷신 도중 저장(예전 판에서 생김): 그 컷신 첫머리부터 다시
+			match String(flags.get("step", "")):
+				"c2_fest":
+					_resume_scene = "fest"           # 축제(2-8)부터. _festival이 모렐 무대 앞으로 옮긴다
+				"c8_office":
+					if flags.get("c8_met", false):
+						flags.erase("c8_met")        # 국장실에 다시 들어서면 8-3부터
+						if start_area == "office":
+							start_pos = _areas["office"]["start"]
+				"c9_inn":
+					_ch9_pending = true              # 9-1 여관부터
+				"c10_sign", "c10_king":
+					_resume_scene = "sign10"         # 10-5 계약서부터
+				"c11_line":
+					_ch11_pending = true             # 11-1 정문 줄부터
+			# 11장 장면 도중의 저장: 이어 갈 수 있는 곳에서 다시 시작한다
+			match String(flags.get("step", "")):
+				"c11_desk":
+					if start_area == "hall":
+						start_area = "archive11"
+						start_pos = _areas["archive11"]["start"]
+				"c11_mungge":
+					start_area = "archive11"
+					start_pos = _areas["archive11"]["start"]
+					_resume11 = "mungge"
+				"c11_boss1":
+					if start_area != "office11":
+						start_area = "archive11"
+						start_pos = DOOR11
+				"c11_boss2":
+					flags["step"] = "c11_boss1"      # 2단계 도중: 국장실 문 앞에서 국장전 처음부터(지고 다시 하는 것과 같다)
+					start_area = "archive11"
+					start_pos = DOOR11
+				"c11_drawer":
+					start_area = "office11"
+					start_pos = _areas["office11"]["start"]
+					_resume11 = "drawer"
+				"c11_end":
+					if not flags.get("c11_done", false):
+						start_area = "office11"
+						start_pos = _areas["office11"]["start"]
+						_resume11 = "dawn"
 	if "--story2" in args:
 		# 2장 시험: 1장을 끝낸 상태(철수·봉구, Lv 5)로 엘름 평원 동쪽 다리 끝에서 시작한다
 		flags = {"step": "end", "chulsu": true, "bonggu": true, "bridge": true, "boss_kingslime": true}
@@ -669,6 +715,12 @@ func _ready() -> void:
 		_start_ch11.call_deferred()
 	if _ch12_pending and not _test:
 		_start_ch12.call_deferred()
+	if _resume11 != "" and not _test:
+		_do_resume11.call_deferred()
+	if _resume_scene != "" and not _test:
+		_do_resume_scene.call_deferred()
+	if flags.has("boss_win") and not _test and not _boss_info.is_empty() and flags.get(_boss_info["flag"], false):
+		_resume_boss_win.call_deferred()
 
 	var clip_on := false
 	for a_: String in args:
@@ -779,6 +831,8 @@ func load_area(id: String, at: Vector2 = Vector2.INF, face: int = -1) -> void:
 	player.position = at if at != Vector2.INF and player.can_stand(at) else a["start"]
 	if face >= 0:
 		player.facing = face
+	_cam_base = Vector2.ZERO               # 장면이 옮겨 둔 카메라는 구역을 바꾸면 제자리로
+	_cam.offset = Vector2.ZERO
 	_cam.reset_smoothing()
 
 	_build_npcs()
@@ -1342,7 +1396,7 @@ func _auto_skills(delta: float) -> void:
 		# 맡은 일: 철수는 방패 두른 왕슬라임을 먼저, 봉구는 날아다니는 적을 먼저
 		if c.res >= c.cost() and c.duty_left <= 0.0:
 			var target: Node2D = close[0]
-			if c.id == "chulsu" and boss != null and is_instance_valid(boss) and boss.shield and boss in close:
+			if c.id == "chulsu" and boss != null and is_instance_valid(boss) and "shield" in boss and boss.shield and boss in close:
 				target = boss
 			elif c.id == "bonggu":
 				for m: Node2D in close:
@@ -1482,7 +1536,20 @@ func _close_panels() -> void:
 ## 가방에 보이는 물건: 물약이 맨 앞, 사원증은 늘 맨 끝.
 func _bag_items() -> Array:
 	var out: Array = [{"id": "pot", "n": int(items.get("pot", 0))}]
-	for id: String in ["jelly", "carrot", "honey", "ball", "glasses", "kite", "herb", "spore", "cap", "collar", "diary", "hat"]:
+	# 가진 것은 모두: 예전 가방 물건 → 몬스터 재료 → 나머지(이야기 물건) 차례. 장비는 아래에서 따로
+	var order: Array = ["jelly", "carrot", "honey", "ball", "glasses", "kite", "herb", "spore", "cap", "collar", "diary", "hat"]
+	for d: Array in Quests.DROPS.values():
+		if not d[0] in order:
+			order.append(d[0])
+	for id: String in Quests.NAMES.keys():
+		if not id in order:
+			order.append(id)
+	for id: String in items.keys():
+		if not id in order:
+			order.append(id)
+	for id: String in order:
+		if id in ["pot", "phone"] or Shop.GEAR.has(id):
+			continue
 		if int(items.get(id, 0)) > 0:
 			out.append({"id": id, "n": int(items[id])})
 	var g := Shop.gear(self)
@@ -1972,12 +2039,24 @@ func _on_boss_defeated(_kind: String) -> void:
 	if Quests.GOLD.has(_kind):
 		gold += int(Quests.GOLD[_kind][0])
 	flags[_boss_info["flag"]] = true
+	flags["boss_win"] = _kind            # 승리 장면을 다 보기 전에 꺼도 불러오면 여기서 이어 간다(보상은 다시 안 줌)
 	monsters.erase(boss)
 	for m: Variant in monsters:          # 남은 슬라임은 흩어진다
 		if is_instance_valid(m):
 			m.take_hit(999, m.global_position, 0.0, "arrow")
 	_save()
 	await _wait(0.8)
+	_boss_after(_kind)
+
+
+func _resume_boss_win() -> void:
+	player.frozen = true
+	await _wait(0.6)
+	_boss_after(String(flags["boss_win"]))
+
+
+## 보스를 쓰러뜨린 뒤의 대사와 다음 장면. 승리 대화 중 저장을 불러왔을 때도 여기서 시작한다.
+func _boss_after(_kind: String) -> void:
 	var lines: Array = find_block(_boss_info["scene"], _boss_info["after"]).duplicate() if _boss_info.get("after", "") != "" else []
 	if _kind == "octo":
 		lines = [{"t": "say", "who": "문어 신관 먹물", "text": _battle_lines5.get("문어 신관 먹물/쓰러지며", "그 끈… 가져가라…")}]
@@ -2036,6 +2115,10 @@ func _on_boss_defeated(_kind: String) -> void:
 			box.play(scene_lines("4-8"))
 	else:
 		_after_talk = func() -> void: Story.set_step(self, "jelly")
+	var nxt: Callable = _after_talk
+	_after_talk = func() -> void:
+		flags.erase("boss_win")
+		nxt.call()
 	box.play(lines)
 
 
@@ -2127,7 +2210,14 @@ func _on_died() -> void:
 	var tw := create_tween()
 	tw.tween_property(_fade, "color:a", 1.0, 0.5)
 	await tw.finished
-	load_area("town")            # 쓰러지면 마을 광장에서 다시 일어난다(돈은 줄지 않는다)
+	if Story.step(self) in ["c11_boss1", "c11_boss2"]:
+		# 국장전: 마을이 아니라 문서고 국장실 문 앞에서(창구 일곱 처리 기록·일행은 그대로, 국장은 1단계부터)
+		Story11.set_step(self, "c11_boss1")
+		_papers11 = 2 * Story11.ORDER.size()
+		_ult11 = {}
+		load_area("archive11", DOOR11)
+	else:
+		load_area("town")            # 쓰러지면 마을 광장에서 다시 일어난다(돈은 줄지 않는다)
 	player.revive()
 	var tw2 := create_tween()
 	tw2.tween_property(_fade, "color:a", 0.0, 0.6)
@@ -2178,14 +2268,18 @@ func go_to(exit: Dictionary) -> void:
 	var tw := create_tween()
 	tw.tween_property(_fade, "color:a", 1.0, 0.25)
 	await tw.finished
+	player.frozen = false               # 들어서자마자 시작하는 장면이 다시 묶는지 본다
 	load_area(exit["to"], exit["at"], exit.get("face", -1))
 	await get_tree().process_frame
+	var scene_on: bool = player.frozen or box.active
+	player.frozen = true
 	var tw2 := create_tween()
 	tw2.tween_property(_fade, "color:a", 0.0, 0.3)
 	await tw2.finished
 	player.frozen = false
 	_moving_area = false
-	_save()
+	if not scene_on:
+		_save()                         # 들어서자마자 장면이 시작됐으면 저장하지 않는다(장면 도중 저장 막기)
 
 
 func _process(_delta: float) -> void:
@@ -2559,6 +2653,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				"map":
 					if hud.big_map_open(): _close_panels()
 					else: _open_map()
+				"bag_page":
+					hud.bag_page += 1
+					Sound.play("click", -6.0)
+					hud.queue_redraw()
 				"item":
 					var its: Array = _bag_items()
 					if b["idx"] < its.size() and its[b["idx"]]["id"] == "pot":
@@ -2566,9 +2664,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					elif b["idx"] < its.size() and its[b["idx"]]["id"] == "phone":
 						_open_phone()
 					elif b["idx"] < its.size() and its[b["idx"]].get("gear", false):
-						Shop.equip(self, its[b["idx"]]["id"])
-						Sound.play("equip")
-						_float_text("%s 찼다" % Util.josa(Shop.name_of(its[b["idx"]]["id"]), "을", "를"), player.global_position + Vector2(-30, -70), Color(1, 0.95, 0.6))
+						if Shop.equip(self, its[b["idx"]]["id"]):
+							Sound.play("equip")
+							_float_text("%s 찼다" % Util.josa(Shop.name_of(its[b["idx"]]["id"]), "을", "를"), player.global_position + Vector2(-30, -70), Color(1, 0.95, 0.6))
 						hud.show_bag(_bag_data())
 				"skill": give_skill(b["idx"])
 			get_viewport().set_input_as_handled()
@@ -2726,21 +2824,30 @@ func _on_talk_finished() -> void:
 	player.input_lock = 0.25     # 대화를 넘긴 누름이 베기로 이어지지 않게
 	for n: Node2D in npcs:
 		n.talking = false
-	_save()
+	# 다음 장면이 이어지는 중(대화가 또 열렸거나 다시 묶였다)이면 저장하지 않는다.
+	# 장면 도중의 저장은 불러올 때 장면 첫머리로 돌아갈 수 없어 진행이 끊긴다
+	if not box.active and not player.frozen and not _moving_area:
+		_save()
 
 
-func _save() -> void:
-	if not _test:
-		Util.save_game({"area": area_id, "x": player.position.x, "y": player.position.y, "talked": talked, "kills": kills, "flags": flags,
-			"level": player.level, "exp": player.exp, "learned": player.learned,
-			"gold": gold, "items": items, "play_sec": play_sec})
+func _save() -> bool:
+	if _test:
+		return true
+	var ok := Util.save_game({"area": area_id, "x": player.position.x, "y": player.position.y, "talked": talked, "kills": kills, "flags": flags,
+		"level": player.level, "exp": player.exp, "learned": player.learned,
+		"gold": gold, "items": items, "play_sec": play_sec})
+	if ok:
 		_saved_toast()
+	else:
+		_toast_at = -99.0
+		_saved_toast("✖ 저장하지 못했습니다", Color(1.0, 0.6, 0.55))
+	return ok
 
 
 ## 화면 오른쪽 아래에 「저장됨」을 잠깐 띄운다(자주 저장돼도 4초에 한 번만)
 var _toast: Label
 var _toast_at := -99.0
-func _saved_toast() -> void:
+func _saved_toast(msg: String = "", col: Color = Color(0.8, 1.0, 0.75)) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _toast_at < 4.0 or hud == null:
 		return
@@ -2755,7 +2862,10 @@ func _saved_toast() -> void:
 		_toast.z_index = 30
 		_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hud.get_parent().add_child(_toast)
-	_toast.text = "✔ 저장됨"
+	_toast.text = msg if msg != "" else "✔ 저장됨"
+	_toast.add_theme_color_override("font_color", col)
+	_toast.size = Vector2(160, 14)
+	_toast.position = Vector2(640 - 164, 360 - 30)
 	_toast.modulate.a = 1.0
 	var tw := _toast.create_tween()
 	tw.tween_interval(1.2)
@@ -2792,8 +2902,10 @@ func _menu_pick(what: String) -> void:
 	match what:
 		"save":
 			_toast_at = -99.0
-			_save()
-			_menu.note("저장했습니다 (%d번 칸)" % Util.slot)
+			if _save():
+				_menu.note("저장했습니다 (%d번 칸)" % Util.slot)
+			else:
+				_menu.note("저장하지 못했습니다. 다시 눌러 보세요")
 		"sound":
 			_menu.visible = false
 			var p: Control = preload("res://ui/sound_panel.gd").new()
@@ -2801,12 +2913,21 @@ func _menu_pick(what: String) -> void:
 			_center_later(p)
 			p.closed.connect(_menu_back)
 		"title":
-			_save()
+			if not _save() and _save_fail_ok != "title":
+				_save_fail_ok = "title"
+				_menu.note("저장하지 못했습니다. 한 번 더 누르면 저장 없이 나갑니다")
+				return
 			get_tree().paused = false
 			get_tree().change_scene_to_file("res://main.tscn")
 		"quit":
-			_save()
+			if not _save() and _save_fail_ok != "quit":
+				_save_fail_ok = "quit"
+				_menu.note("저장하지 못했습니다. 한 번 더 누르면 저장 없이 끝냅니다")
+				return
 			get_tree().quit()
+
+
+var _save_fail_ok := ""                    ## 저장이 안 됐는데도 나가겠다고 한 번 더 눌렀다
 
 
 func _menu_back() -> void:
@@ -4809,6 +4930,7 @@ func _three_papers() -> void:
 func chapter3_end() -> void:
 	flags["c3_done"] = true
 	flags["step"] = "c4_road"          # 걷힌 모래 폭풍 너머 설원으로(4장)
+	_save()                                 # 장 끝 글자를 띄우는 동안 꺼도 장을 끝낸 기록은 남게
 	_end_text.text = "3장. 말라 가는 오아시스. 끝."
 	var tw := create_tween()
 	tw.tween_property(_end_text, "modulate:a", 1.0, 0.8)
@@ -5139,6 +5261,7 @@ func _campfire(king: Sprite2D, dance: Tween) -> void:
 func _chapter2_end(fire: Node2D) -> void:
 	Story2.set_step(self, "c2_end")
 	flags["mushroom_gone"] = true          # 동쪽 길을 막던 거대 버섯은 대왕이 치웠다(2-8)
+	_save()
 	_end_text.text = "2장. 사라진 축제. 끝."
 	var tw := create_tween()
 	tw.tween_property(_end_text, "modulate:a", 1.0, 0.8)
@@ -5516,6 +5639,7 @@ func onsen_night() -> void:
 
 func _chapter4_end(pic: Control) -> void:
 	flags["c4_done"] = true
+	_save()                                 # 장 끝 글자를 띄우는 동안 꺼도 장을 끝낸 기록은 남게
 	flags["step"] = "c5_road"          # 설인이 낸 얼음벽의 문 너머 호수로(5장)
 	flags["tie_loose"] = true          # 넥타이를 한 뼘 느슨하게(4-9). 9-1·12-5에서 다시
 	_end_text.text = "4장. 식어 가는 온천. 끝."
@@ -5776,6 +5900,7 @@ func boat_night() -> void:
 
 func _chapter5_end(pic: Control) -> void:
 	flags["c5_done"] = true
+	_save()                                 # 장 끝 글자를 띄우는 동안 꺼도 장을 끝낸 기록은 남게
 	flags["step"] = "c6_road"          # 6장: 뱃사공이 호수 동쪽 기슭으로 건네준다
 	_end_text.text = "5장. 안개 마왕 뭉게. 끝."
 	var tw := create_tween()
@@ -6179,6 +6304,7 @@ func _chapter6_end() -> void:
 	for it: String in ["lunch", "lid", "parcel"]:
 		items[it] = 1
 	flags["c6_done"] = true
+	_save()                                 # 장 끝 글자를 띄우는 동안 꺼도 장을 끝낸 기록은 남게
 	_open_ch7()
 	player.frozen = true
 	_end_text.text = "6장. 왕도 가는 길. 끝."
@@ -6559,6 +6685,7 @@ func _chapter7_end() -> void:
 	flags["c7_done"] = true
 	flags["c7_guards"] = false
 	Story7.set_step(self, "c7_end")
+	_save()                                 # 장 끝 글자를 띄우는 동안 꺼도 장을 끝낸 기록은 남게
 	player.frozen = true
 	_end_text.text = "7장. 번호표 4만 번. 끝."
 	var tw := create_tween()
@@ -6876,6 +7003,7 @@ func _meadow8() -> void:
 
 func _chapter8_end() -> void:
 	flags["c8_done"] = true
+	_save()                                 # 장 끝 글자를 띄우는 동안 꺼도 장을 끝낸 기록은 남게
 	Sound.scene(["20_sad"])
 	player.frozen = true
 	_end_text.text = "8장. 국장. 끝.\n2막 끝. 일행 없음. 검 없음."
@@ -7162,6 +7290,7 @@ func _tie9_door() -> void:
 
 func _chapter9_end() -> void:
 	flags["c9_done"] = true
+	_save()                                 # 장 끝 글자를 띄우는 동안 꺼도 장을 끝낸 기록은 남게
 	player.frozen = true
 	_end_text.text = "9장. 혼자 남은 회사원. 끝."
 	var tw := create_tween()
@@ -7785,6 +7914,7 @@ func _close10() -> void:
 
 func _chapter10_end() -> void:
 	flags["c10_done"] = true
+	_save()                                 # 장 끝 글자를 띄우는 동안 꺼도 장을 끝낸 기록은 남게
 	player.frozen = true
 	_drop_pic10()
 	_hide_form8()
@@ -8373,6 +8503,47 @@ func _open11() -> void:
 	_save()
 
 
+var _resume_scene := ""                     ## 불러온 저장이 2·10장 컷신 도중이었다
+
+
+func _do_resume_scene() -> void:
+	player.frozen = true
+	await _wait(0.5)
+	match _resume_scene:
+		"fest":
+			_festival()
+		"sign10":
+			_sign10()
+	_resume_scene = ""
+
+
+const DOOR11 := Vector2(1676, 985)          ## 문서고 국장실 문 앞(archive11 spots.door). 지면 여기서 다시 일어난다
+var _resume11 := ""                         ## 불러온 저장이 11장 장면 도중이었다
+
+
+func _do_resume11() -> void:
+	player.frozen = true
+	await _wait(0.5)
+	match _resume11:
+		"mungge":
+			center11_done()
+		"drawer":
+			_drawer11()                  # 국장은 세우지 않는다(서랍 그림이 화면을 덮는다)
+		"dawn":
+			_drawer11_pic_only()
+			_dawn11()
+	_resume11 = ""
+
+
+## 서랍 장면 그림만(11-8을 다시 틀 때 바탕)
+func _drawer11_pic_only() -> void:
+	if boss != null and is_instance_valid(boss):
+		boss.pose(3, 3, 0)
+		boss.hp = 0
+		monsters.erase(boss)
+	_set_pic11("res://art/bg/drawer11.png")
+
+
 ## 국장실: 국장을 세운다(1단계)
 func _boss11_setup() -> void:
 	if boss != null and is_instance_valid(boss):
@@ -8395,6 +8566,12 @@ func _boss11_setup() -> void:
 		_papers11 = 2 * Story11.ORDER.size()
 
 
+const SEAT11 := Vector2(960, 458)           ## 국장실 책상 뒤 가죽 의자(배경 그림 office8)
+const SEAT11_PIC := "res://art/gukjang/gukjang_seat.png"   ## 가죽 의자에 앉은 국장(의자째, 배경 의자와 같은 자리)
+const SEAT11_AT := Vector2(960, 510)        ## 그 그림의 아래 가운데가 놓일 곳(의자 바닥, 책상 앞판이 덮는다)
+const DESK11 := Rect2(852, 452, 218, 122)    ## 책상(서류 더미 포함) 자리: desk11_cover.png가 덮는다
+
+
 func _boss11_in() -> void:
 	player.frozen = true
 	player.position = _areas["office11"]["spots"]["fight"]
@@ -8402,10 +8579,53 @@ func _boss11_in() -> void:
 	_cam.reset_smoothing()
 	for c: Node2D in party:
 		c.snap_to_leader()
+	# 대화 동안 국장은 책상 뒤 자기 의자에 앉아 있다. 배경의 책상 앞판을 잘라 국장 위에 덮는다
+	var front: Vector2 = boss.position if boss != null and is_instance_valid(boss) else _areas["office11"]["spots"]["boss"]
+	var desk: Sprite2D = null
+	var seat: Sprite2D = null
+	if boss != null and is_instance_valid(boss):
+		boss.position = SEAT11
+		# 가죽 의자에 깊이 앉은 그림(의자째)이 있으면 배경 의자 자리에 덮고, 싸우는 국장은 숨긴다
+		if ResourceLoader.exists(SEAT11_PIC):
+			seat = Sprite2D.new()
+			seat.texture = load(SEAT11_PIC)
+			seat.centered = false
+			seat.offset = Vector2(-seat.texture.get_width() / 2.0, -seat.texture.get_height())
+			seat.position = SEAT11_AT
+			_actors.add_child(seat)
+			_props11.append(seat)
+			boss.visible = false
+		desk = Sprite2D.new()
+		desk.texture = load("res://art/gukjang/desk11_cover.png")   # 배경 책상을 가림 지도 모양대로 오린 것
+		desk.centered = false
+		desk.offset = Vector2(0, -DESK11.size.y)
+		desk.position = Vector2(DESK11.position.x, DESK11.end.y)    # 아래 끝으로 줄 세우기(국장보다 앞)
+		_actors.add_child(desk)
+		_props11.append(desk)
+		_cam_base = Vector2(0, -110)          # 책상 뒤 국장과 일행이 한 화면에 들게
+		_cam.offset = _cam_base
 	_after_talk = func() -> void:
 		player.frozen = false
 		if boss != null and is_instance_valid(boss):
-			boss.wake()
+			# 의자에서 일어나 책상을 돌아 앞으로 나온다
+			boss.pose(2, 2, 0)
+			boss.visible = true
+			if seat != null and is_instance_valid(seat):
+				seat.queue_free()
+			var tw := create_tween()
+			tw.tween_property(boss, "position", Vector2(SEAT11.x + 150, SEAT11.y), 0.35)
+			tw.tween_callback(func() -> void:
+				if desk != null and is_instance_valid(desk):
+					desk.queue_free())
+			tw.tween_property(boss, "position", Vector2(SEAT11.x + 150, front.y), 0.5)
+			tw.tween_property(boss, "position", front, 0.35)
+			var tc := create_tween()
+			tc.tween_property(_cam, "offset", Vector2.ZERO, 1.0)
+			_cam_base = Vector2.ZERO
+			await tw.finished
+			if boss != null and is_instance_valid(boss):
+				boss.state = "sleep"
+				boss.wake()
 		hud.show_tip("반려", "국장이 반려 도장을 찍습니다. 붉은 원이 줄어들면 쿵.\n처리한 서류가 남아 있는 동안은 한 장이 반려 한 번을 받아냅니다. 다 쓰면 그대로 맞습니다.")
 	box.play(find_block("11-5", ""))
 
@@ -8619,6 +8839,7 @@ func _dawn11() -> void:
 
 func _chapter11_end() -> void:
 	flags["c11_done"] = true
+	_save()                                 # 장 끝 글자를 띄우는 동안 꺼도 장을 끝낸 기록은 남게
 	player.frozen = true
 	_drop_pic11()
 	_hide_form8()
@@ -9257,6 +9478,8 @@ func _credits12() -> void:
 	var dur := Sound.music_length() - 18.0 if Sound.music_name() == "27_ending_song" else 0.0
 	if dur < 60.0:
 		dur = 90.0
+	if _test and not "--credits" in OS.get_cmdline_user_args():
+		dur = 4.0                    # 장 시험(--story12)에서는 짧게(크레딧만 볼 때는 --credits)
 	create_tween().tween_property(dim, "color:a", 0.55, 1.5)
 	_credits_skip = false
 	_credits_on = true

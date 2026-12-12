@@ -110,6 +110,7 @@ var _drop_icons: Texture2D
 var _auto := true             ## 동료 기술 자동
 var _auto_show := false       ## 동료가 있을 때만 단추를 그린다
 var _shop: Dictionary = {}    ## 상점 창: {tab, rows, gold, msg, msg_t}. 비었으면 닫힘
+var bag_page := 0             ## 가방 물건이 스무 칸을 넘으면 몇 쪽째인가
 var _bag: Dictionary = {}     ## {items: [{id, name, n, desc}], stats, skills, gold}. 비었으면 닫힘
 
 
@@ -328,6 +329,8 @@ func big_map_open() -> bool:
 
 
 func show_bag(d: Dictionary) -> void:
+	if _bag.is_empty():
+		bag_page = 0              # 새로 열면 첫 쪽부터
 	_bag = d
 
 
@@ -1052,14 +1055,24 @@ func _draw_tip() -> void:
 
 
 func _draw_help() -> void:
-	var lines: PackedStringArray = _help_text.split("\n")
-	var box := Rect2(120, 40, 400, 30 + lines.size() * 13)
+	# 긴 줄은 상자 안(372px)에서 줄을 바꾼다. 그래도 화면보다 길면 줄 사이를 좁힌다
+	var rows: Array = []
+	for l: String in _help_text.split("\n"):
+		var head := l.begins_with("■")
+		var fs := 10 if head else 9
+		var parts: Array = [l]          # 넘치는 줄만 바꾼다(줄 앞 들여쓰기와 칸 맞춤은 그대로)
+		if Util.font().get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > 372.0:
+			parts = _wrap(l, 372.0, fs)
+		for k in parts.size():
+			rows.append([("   " if k > 0 else "") + String(parts[k]), head])
+	var lh := clampf((360.0 - 40.0 - 8.0 - 30.0) / maxf(rows.size(), 1.0), 9.5, 13.0)
+	var box := Rect2(120, 40, 400, 30 + rows.size() * lh)
+	box.size.y = minf(box.size.y, 360.0 - 48.0)
 	_panel(box, GOLD, Color(0.07, 0.06, 0.09, 0.96))
 	_txt(box.position + Vector2(14, 18), "도움말  (F1로 닫기)", 12, GOLD)
-	for k in lines.size():
-		var l: String = lines[k]
-		var head := l.begins_with("■")
-		_txt(box.position + Vector2(14, 34 + k * 13), l, 10 if head else 9, GOLD if head else CREAM)
+	for k in rows.size():
+		var head: bool = rows[k][1]
+		_txt(box.position + Vector2(14, 34 + k * lh), rows[k][0], 10 if head else 9, GOLD if head else CREAM)
 
 
 func _draw_banner() -> void:
@@ -1318,20 +1331,32 @@ func _draw_bag() -> void:
 
 	# 오른쪽: 물건 칸 5×4
 	var G := Rect2(box.position + Vector2(188, 32), Vector2(250, 228))
-	var items: Array = _bag["items"]
+	var all_items: Array = _bag["items"]
 	var cs := 46.0
+	var per := 20 if all_items.size() <= 20 else 19          # 넘치면 마지막 칸은 「다음 쪽」
+	var pages := int(ceil(all_items.size() / float(per)))
+	if bag_page >= pages:
+		bag_page = 0
 	for k in 20:
 		var c := Rect2(G.position + Vector2((k % 5) * (cs + 5), floor(k / 5.0) * (cs + 5)), Vector2(cs, cs))
-		if k >= items.size():
+		if per == 19 and k == 19:
+			var hot_p := c.has_point(get_local_mouse_position())
+			_slot(c, hot_p)
+			_txt(c.position + Vector2(0, 20), "%d/%d" % [bag_page + 1, pages], 9, GOLD, true, cs, HORIZONTAL_ALIGNMENT_CENTER)
+			_txt(c.position + Vector2(0, 34), "다음 ▶", 8, CREAM, true, cs, HORIZONTAL_ALIGNMENT_CENTER)
+			_buttons.append({"rect": c, "kind": "bag_page", "idx": 0, "tip": "다음 쪽"})
+			continue
+		var ai := bag_page * per + k
+		if ai >= all_items.size():
 			_slot(c, false)
 			continue
-		var it: Dictionary = items[k]
+		var it: Dictionary = all_items[ai]
 		var hot := c.has_point(get_local_mouse_position())
 		_slot(c, hot)
 		_icon(it["id"], Rect2(c.position + Vector2(7, 5), Vector2(32, 32)))
 		if it["id"] != "phone":
 			_txt(c.position + Vector2(0, cs - 3), "%d" % int(it["n"]) if not it.get("gear", false) else "", 9, CREAM, true, cs - 4, HORIZONTAL_ALIGNMENT_RIGHT)
-		_buttons.append({"rect": c, "kind": "item", "idx": k, "tip": "%s\n%s" % [it["name"], it["desc"]]})
+		_buttons.append({"rect": c, "kind": "item", "idx": ai, "tip": "%s\n%s" % [it["name"], it["desc"]]})
 	# 돈
 	var gy: float = G.end.y - 14
 	_icon("gold", Rect2(Vector2(G.position.x, gy - 4), Vector2(18, 18)))

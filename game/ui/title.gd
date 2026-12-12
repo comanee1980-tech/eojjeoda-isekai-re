@@ -32,6 +32,10 @@ func _ready() -> void:
 	Util.register_input()                   # 시험으로 바로 게임에 들어갈 때도 키가 먼저 있어야 한다
 	var args := OS.get_cmdline_user_args()
 	var game_args := Array(args).filter(func(a: String) -> bool: return not (a in ["--title", "--as-demo"] or a.begins_with("--title-pick=")))
+	# 「처음부터실행」(--new 하나만): 바로 1번 칸을 덮지 않고 「새로 시작」 칸 고르기를 연다(첫 진입 한 번만)
+	var new_only := game_args == ["--new"]
+	if new_only:
+		game_args = []
 	if not game_args.is_empty():
 		get_tree().change_scene_to_file.call_deferred(WORLD)
 		return
@@ -43,6 +47,9 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR    # 첫 화면은 큰 그림이라 부드럽게(도트 방식이면 천천히 움직일 때 톡톡 끊긴다)
 	size = Vector2(640, 360)
 	_build()
+	if new_only and not Util.new_asked:
+		Util.new_asked = true
+		_show_slots.call_deferred(true)
 	Sound.music("01_theme")
 	_show_main()
 	var tw := create_tween()
@@ -82,11 +89,7 @@ func _build() -> void:
 		add_child(p)
 		_papers.append(p)
 
-	var shade := ColorRect.new()             # 메뉴 쪽 아래를 살짝 어둡게
-	shade.color = Color(0.04, 0.03, 0.08, 0.0)
-	shade.size = Vector2(640, 360)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var g := Gradient.new()
+	var g := Gradient.new()                  # 메뉴 쪽 아래를 살짝 어둡게
 	g.set_color(0, Color(0, 0, 0, 0))
 	g.set_color(1, Color(0.03, 0.02, 0.08, 0.55))
 	var gt := GradientTexture2D.new()
@@ -327,14 +330,15 @@ func _show_slots(fresh: bool) -> void:
 			newest_at = at
 			newest = k - 1
 		var kk := k
-		rows.append({"text": "%d번 칸   %s" % [k, _slot_text(d)], "on": on, "size": 13, "align": HORIZONTAL_ALIGNMENT_LEFT,
+		var label := _slot_text(d) if not (d.is_empty() and Util.save_broken(k)) else "읽을 수 없는 기록(파일이 깨짐)"
+		rows.append({"text": "%d번 칸   %s" % [k, label], "on": on, "size": 13, "align": HORIZONTAL_ALIGNMENT_LEFT,
 			"act": func() -> void: _slot_chosen(kk, fresh)})
 	rows.append({"text": "돌아가기", "size": 13, "act": _show_main})
 	var first := newest
 	if fresh:                       # 새로 시작은 빈 칸부터
 		first = 0
 		for k in range(1, Util.SLOTS + 1):
-			if Util.load_game(k).is_empty():
+			if Util.load_game(k).is_empty() and not Util.save_broken(k):
 				first = k - 1
 				break
 	_set_rows(rows, first, 330, 190)
@@ -363,7 +367,7 @@ func _chapter(flags: Dictionary) -> int:
 
 
 func _slot_chosen(k: int, fresh: bool) -> void:
-	if fresh and not Util.load_game(k).is_empty():
+	if fresh and (not Util.load_game(k).is_empty() or Util.save_broken(k)):
 		_mode = "confirm"
 		_set_rows([
 			{"text": "%d번 칸의 기록을 지우고 새로 시작할까요?" % k, "on": false, "size": 13},
@@ -380,6 +384,7 @@ func _start(k: int, fresh: bool) -> void:
 	_busy = true
 	Util.slot = k
 	Util.fresh = fresh
+	Util.from_title = true
 	Sound.play("stamp_approve", -2.0, 0.0)
 	var tw := create_tween()
 	tw.tween_property(_fade, "color:a", 1.0, 0.7)
