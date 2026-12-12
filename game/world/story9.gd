@@ -178,6 +178,8 @@ static func talk(w: Node, who: String) -> Dictionary:
 			return {"lines": [{"t": "say", "who": who, "text": "왜인지… 써라… 다음에는…"}]}
 		"왕슬라임":
 			return {"lines": [{"t": "stage", "text": "왕슬라임이 통 튀어 오른다. 끈적한 자국이 남는다. 젤리 날인이다."}]}
+	if who == "뱃사공 노젓개":
+		return w.Story6.talk(w, who)        # 네벨·대기소 기슭 배편은 6장 말 그대로
 	return {}
 
 

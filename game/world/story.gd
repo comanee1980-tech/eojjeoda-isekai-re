@@ -116,7 +116,8 @@ static func objective(w: Node) -> String:
 static func extra_npcs(w: Node, area: String) -> Array:
 	var s := step(w)
 	if at_least(w, "c8_end") and s != "free":
-		return Story9.extra_npcs(w, area) + Story10.extra_npcs(w, area) + Story11.extra_npcs(w, area) + Story12.extra_npcs(w, area)     # 8장 뒤: 흩어진 동료는 9장이 세운다(2~5장의 합류 전 모습은 다시 세우지 않음)
+		return Story9.extra_npcs(w, area) + Story10.extra_npcs(w, area) + Story11.extra_npcs(w, area) + Story12.extra_npcs(w, area) \
+			+ Story6.extra_npcs(w, area)     # 대기소 기슭의 뱃사공(네벨로 돌아가는 배)은 8장 뒤·엔딩 뒤에도 남는다     # 8장 뒤: 흩어진 동료는 9장이 세운다(2~5장의 합류 전 모습은 다시 세우지 않음)
 	var out: Array = Story2.extra_npcs(w, area) if at_least(w, "end") else []
 	if at_least(w, "c2_end"):
 		out.append_array(Story3.extra_npcs(w, area))

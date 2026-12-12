@@ -466,7 +466,7 @@ func _ready() -> void:
 				_open_ch8()                         # 8장 전에 7장을 끝낸 저장: 승강기가 문서고로 내려간다
 			if flags.get("c8_done", false) and flags.get("step", "") == "c8_end":
 				_ch9_pending = true                 # 9장 전에 8장을 끝낸 저장: 여관 「꿀잠」에서 깨어난다
-			if flags.get("c9_done", false) and flags.get("step", "") == "c10_sneak" and s.get("area", "") == "town":
+			if flags.get("c9_done", false) and flags.get("step", "") == "c10_sneak" and s.get("area", "") == "town" and not flags.get("c10_intro_done", false):
 				flags["step"] = "c9_end"            # 예전 판: 10-1 도입부 도중 마을에 저장됨 → 10장 도입부부터(왕도로)
 			if flags.get("c9_done", false) and flags.get("step", "") == "c9_end":
 				_ch10_pending = true                # 10장 전에 9장을 끝낸 저장: 사흘 걸어 왕도의 밤
@@ -1467,6 +1467,8 @@ func give_skill(n: int) -> void:
 			if d < best_d:
 				best_d = d
 				best = m
+	if area_id == "office11" and Story.step(self) == "c11_boss2" and not _ult11.is_empty() and boss != null and is_instance_valid(boss):
+		best = boss                         # 국장전 연계: 국장은 책상 뒤에 앉아 멀어도 이 차례의 상대다
 	if best == null:
 		_float_text("지시할 상대가 없다", player.global_position + Vector2(-34, -62), Color(0.85, 0.85, 0.85))
 		return
@@ -2541,6 +2543,7 @@ func open_sound_panel() -> void:
 	Sound.play("win_open", -8.0)
 	var p: Control = preload("res://ui/sound_panel.gd").new()
 	hud.get_parent().add_child(p)
+	_sound_panel = p
 	get_tree().paused = true
 	p.closed.connect(func() -> void: get_tree().paused = false)
 	(func() -> void:
@@ -2956,11 +2959,13 @@ func _notification(what: int) -> void:
 		get_tree().quit()                   # 장면 도중(예전처럼 저장 없이)·저장 성공·이미 경고를 봤다
 		return
 	# 저장 실패: 바로 끄지 않고 메뉴에서 알린다. 한 번 더 닫거나 「끝내기」를 누르면 저장 없이 끝낸다
+	if _sound_panel != null and is_instance_valid(_sound_panel):
+		_sound_panel.close()                # 소리 창이 메뉴(경고)를 가리지 않게 먼저 닫는다
 	if _menu == null or not is_instance_valid(_menu):
 		open_game_menu()
-	_save_fail_ok = "quit"
-	if _menu != null and is_instance_valid(_menu):
+	if _menu != null and is_instance_valid(_menu) and _menu.visible:
 		_menu.note("저장하지 못했습니다. 한 번 더 닫거나 「끝내기」를 누르면 저장 없이 끝냅니다")
+		_save_fail_ok = "quit"              # 경고가 실제로 보였을 때만 다음 닫기를 저장 없이 끝내기로
 
 
 ## Esc: 게임 메뉴(저장하기·소리·설정·첫 화면으로·끝내기). 열려 있는 동안 게임을 멈춘다
@@ -2995,6 +3000,7 @@ func _menu_pick(what: String) -> void:
 			_menu.visible = false
 			var p: Control = preload("res://ui/sound_panel.gd").new()
 			hud.get_parent().add_child(p)
+			_sound_panel = p
 			_center_later(p)
 			p.closed.connect(_menu_back)
 		"title":
@@ -3012,6 +3018,7 @@ func _menu_pick(what: String) -> void:
 			get_tree().quit()
 
 
+var _sound_panel: Control                  ## 열려 있는 소리 창(창 닫기 경고를 가리지 않게)
 var _save_fail_ok := ""                    ## 저장이 안 됐는데도 나가겠다고 한 번 더 눌렀다
 
 
@@ -7727,6 +7734,7 @@ func _start_ch10() -> void:
 	await _fade_to(0.0, 1.0)
 	_after_talk = func() -> void:
 		player.frozen = false
+		flags["c10_intro_done"] = true      # 10-1을 다 봤다(예전 판의 도입부 도중 저장과 구별)
 		_save()
 	box.play(find_block("10-1", ""))
 
@@ -8358,6 +8366,13 @@ func _ch11_enter() -> void:
 		_boss11_setup()
 		if not _test:
 			_boss11_in.call_deferred()
+	if area_id == "office11" and s in ["c11_drawer", "c11_end"] and not flags.get("c11_done", false):
+		# 서랍·새벽 장면을 다시 열 때: 싸우지 않는 국장을 책상 뒤 의자에 앉혀 둔다
+		_boss11_setup()
+		monsters.erase(boss)
+		boss.hp = 0
+		boss.pose(3, 3, 0)
+		_gukjang_sit(false)
 
 
 ## 매 순간
@@ -9294,7 +9309,12 @@ func _run_story11() -> void:
 	await _wait(1.0)
 	await _shot(out, "p16-끝")
 	print("11장 끝: %s, 단계 %s, 구역 %s, 같이 %s, 쉬는 %s, 밤 %s, 궁극기 다 씀 %s" % [flags.get("c11_done", false), Story.step(self), area_id, str(party.map(func(c: Node2D) -> String: return c.id)), str(_bench()), _night != null and _night.visible, _ult11.is_empty()])
+	if not flags.get("c11_done", false) or not _ult11.is_empty():
+		print("이야기11 실패: 11장을 끝내지 못했다")    # 반복 횟수를 다 써도 끝 줄을 찍던 것: 실패로 알린다
+		get_tree().quit(1)
+		return
 	print("이야기11 끝")
+	get_tree().quit()
 
 
 # ───────────────────────────── 12장. 퇴근 ─────────────────────────────
