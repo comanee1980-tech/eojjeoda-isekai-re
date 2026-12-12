@@ -117,10 +117,16 @@ static func save_path(k: int = 0) -> String:
 	return ("user://demo_save%d.json" if is_demo() else "user://save%d.json") % (k if k > 0 else slot)
 
 
-## 예전 save.json이 있고 1번 칸이 비었으면 1번 칸으로 옮긴다(원래 파일은 그대로 둔다).
+## 예전 save.json이 있고 1번 칸이 정말 비었으면(본 파일·백업·임시 파일 모두 없음) 1번 칸으로 옮긴다(원래 파일은 그대로 둔다).
 static func migrate_save() -> void:
-	if not is_demo() and FileAccess.file_exists(SAVE_PATH) and not FileAccess.file_exists(save_path(1)):
-		DirAccess.copy_absolute(SAVE_PATH, save_path(1))
+	if is_demo() or not FileAccess.file_exists(SAVE_PATH):
+		return
+	var p := save_path(1)
+	for q: String in [p, p + ".bak", p + ".tmp"]:
+		if FileAccess.file_exists(q):
+			return
+	if save_valid(JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))):
+		DirAccess.copy_absolute(SAVE_PATH, p)
 
 
 ## 저장: 임시 파일에 쓰고 다시 읽어 확인한 뒤 바꿔 넣는다. 예전 것은 .bak으로 남긴다. 실패하면 false.
@@ -178,10 +184,21 @@ static func save_valid(d: Variant) -> bool:
 	var st: String = (fl as Dictionary)["step"]
 	if not (st in load("res://world/story.gd").STEPS or st == "free"):
 		return false
-	for k: String in ["level", "gold", "exp", "x", "y"]:
-		if (d as Dictionary).has(k) and not ((d as Dictionary)[k] is float or (d as Dictionary)[k] is int):
+	var dd: Dictionary = d
+	# 꼭 있어야 하는 것: 구역·레벨·좌표 한 쌍(저장할 때 늘 같이 쓴다)
+	if not dd.get("area") is String:
+		return false
+	for k: String in ["level", "x", "y"]:
+		if not (dd.get(k) is float or dd.get(k) is int):
 			return false
-	if (d as Dictionary).has("area") and not (d as Dictionary)["area"] is String:
+	# 있으면 모양이 맞아야 하는 것(불러오는 쪽이 그 모양으로 쓴다)
+	for k: String in ["gold", "exp", "play_sec", "version"]:
+		if dd.has(k) and not (dd[k] is float or dd[k] is int):
+			return false
+	for k: String in ["items", "learned", "kills", "talked"]:
+		if dd.has(k) and not dd[k] is Dictionary:
+			return false
+	if dd.has("saved_at") and not dd["saved_at"] is String:
 		return false
 	return true
 

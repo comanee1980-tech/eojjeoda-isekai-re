@@ -152,7 +152,7 @@ func _process(delta: float) -> void:
 			if _st >= 0.2:
 				_enter("idle")
 		"stopped":
-			_show(_c, 1, 2)
+			_show(_a, 1, 2)                         # 서서 서류를 받아 든다(앉은 자세는 손님 의자 위라 의자에 앉은 것처럼 보였다)
 		"script":
 			var tex: Texture2D = [_a, _a, _b, _c][clamp(_pose.x, 1, 3)]
 			_show(tex, _pose.y, _pose.z)

@@ -150,6 +150,7 @@ var _walls: Sprite2D          ## F3: 막힌 곳을 붉게 보여 준다(확인�
 
 
 func _ready() -> void:
+	get_tree().set_auto_accept_quit(false)     # 창 닫기: 저장 결과를 보고 끝낸다(_notification)
 	Util.register_input()
 	if not ("--test" in OS.get_cmdline_user_args() or "--story" in OS.get_cmdline_user_args() or "--story2" in OS.get_cmdline_user_args() 			or "--story3" in OS.get_cmdline_user_args() or "--story4" in OS.get_cmdline_user_args() or "--story5" in OS.get_cmdline_user_args() or "--story6" in OS.get_cmdline_user_args() or "--story7" in OS.get_cmdline_user_args() or "".join(OS.get_cmdline_user_args()).contains("--clip=")):
 		Screen.apply_saved()
@@ -465,6 +466,8 @@ func _ready() -> void:
 				_open_ch8()                         # 8장 전에 7장을 끝낸 저장: 승강기가 문서고로 내려간다
 			if flags.get("c8_done", false) and flags.get("step", "") == "c8_end":
 				_ch9_pending = true                 # 9장 전에 8장을 끝낸 저장: 여관 「꿀잠」에서 깨어난다
+			if flags.get("c9_done", false) and flags.get("step", "") == "c10_sneak" and s.get("area", "") == "town":
+				flags["step"] = "c9_end"            # 예전 판: 10-1 도입부 도중 마을에 저장됨 → 10장 도입부부터(왕도로)
 			if flags.get("c9_done", false) and flags.get("step", "") == "c9_end":
 				_ch10_pending = true                # 10장 전에 9장을 끝낸 저장: 사흘 걸어 왕도의 밤
 			if flags.get("c10_done", false) and flags.get("step", "") == "c10_end":
@@ -2242,6 +2245,14 @@ func _on_monster_defeated(kind: String) -> void:
 		_save()                             # 장면 도중(대화·묶임·구역 이동)에는 장면이 끝날 때 저장된다
 
 
+## 보스전에서 쓰러졌을 때 다시 일어나는 곳: 싸운 구역 → [그때 단계, 일어날 구역, 자리]
+const RETRY_AT := {
+	"checkpoint": ["c6_highway", "highway", Vector2(1860, 545)],
+	"hall": ["c7_boss", "capital", Vector2(1525, 610)],
+	"luluroom": ["c10_boss", "palhall", Vector2(1745, 330)],
+}
+
+
 func _on_died() -> void:
 	_moving_area = true
 	await _wait(1.6)
@@ -2256,6 +2267,9 @@ func _on_died() -> void:
 		flags["bench"] = BENCH11.duplicate()
 		refresh_cast(false)
 		load_area("archive11", DOOR11)
+	elif RETRY_AT.has(area_id) and Story.step(self) == RETRY_AT[area_id][0]:
+		# 멀리 떨어진 장의 보스전: 마을까지 돌려보내지 않고 그 보스 입구 앞에서(배편·이동석을 다시 찾지 않게)
+		load_area(RETRY_AT[area_id][1], RETRY_AT[area_id][2])
 	else:
 		load_area("town")            # 쓰러지면 마을 광장에서 다시 일어난다(돈은 줄지 않는다)
 	player.revive()
@@ -2327,6 +2341,7 @@ func go_to(exit: Dictionary) -> void:
 
 
 func _process(_delta: float) -> void:
+	_seat11_sync()
 	play_sec += _delta
 	for k: int in _hold.keys():
 		_hold[k]["t"] += _delta
@@ -2334,7 +2349,8 @@ func _process(_delta: float) -> void:
 			_hold[k]["fired"] = true
 			give_skill(k)
 	# 보스: 둥지에 들어서면 대화 뒤에 싸움이 시작된다
-	var fighting: bool = boss != null and is_instance_valid(boss) and not boss.state in ["sleep", "gone"]
+	var fighting: bool = boss != null and is_instance_valid(boss) and not boss.state in ["sleep", "gone"] \
+		and not (_seat11 != null and is_instance_valid(_seat11))     # 국장이 책상 뒤에 앉은 대본 장면에서는 체력 줄을 숨긴다
 	_boss_back.visible = fighting
 	_boss_fill.visible = fighting
 	_boss_name.visible = fighting
@@ -2931,8 +2947,20 @@ func can_save() -> bool:
 
 ## 창을 닫을 때: 저장해도 되는 때면 저장하고 끝낸다
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready() and can_save():
-		_save()
+	if what == NOTIFICATION_EXIT_TREE:
+		get_tree().set_auto_accept_quit(true)     # 첫 화면 등 다른 장면은 바로 닫힌다
+		return
+	if what != NOTIFICATION_WM_CLOSE_REQUEST:
+		return
+	if not is_node_ready() or not can_save() or _save() or _save_fail_ok == "quit":
+		get_tree().quit()                   # 장면 도중(예전처럼 저장 없이)·저장 성공·이미 경고를 봤다
+		return
+	# 저장 실패: 바로 끄지 않고 메뉴에서 알린다. 한 번 더 닫거나 「끝내기」를 누르면 저장 없이 끝낸다
+	if _menu == null or not is_instance_valid(_menu):
+		open_game_menu()
+	_save_fail_ok = "quit"
+	if _menu != null and is_instance_valid(_menu):
+		_menu.note("저장하지 못했습니다. 한 번 더 닫거나 「끝내기」를 누르면 저장 없이 끝냅니다")
 
 
 ## Esc: 게임 메뉴(저장하기·소리·설정·첫 화면으로·끝내기). 열려 있는 동안 게임을 멈춘다
@@ -8618,11 +8646,92 @@ func _do_resume11() -> void:
 		"mungge":
 			center11_done()
 		"drawer":
-			_drawer11()                  # 국장은 세우지 않는다(서랍 그림이 화면을 덮는다)
+			_gukjang_sit(false)
+			_drawer11()                  # 국장은 책상 뒤 의자에(서랍 그림이 화면을 덮는다)
 		"dawn":
+			_gukjang_sit(false)
 			_drawer11_pic_only()
 			_dawn11()
 	_resume11 = ""
+
+
+## 11-6 뒤 국장은 책상 뒤 가죽 의자에 앉아 있다: 싸우는 그림(의자 없음)을 숨기고 의자째 그린 그림을 띄운다
+const SEAT11_POSE := {                         ## 대본 자세(판, 줄, 칸) → 가죽 의자 그림
+	Vector3i(3, 1, 0): "seat_read", Vector3i(3, 1, 1): "seat_read",
+	Vector3i(3, 1, 2): "seat_last", Vector3i(3, 1, 3): "seat_drop",
+	Vector3i(3, 3, 0): "seat_away", Vector3i(3, 3, 1): "seat_face",
+}
+var _desk11: Sprite2D
+var _seat11: Sprite2D
+
+
+## 책상 가림판(배경 책상을 가림 지도 모양대로 오린 것): 책상 뒤에 있는 것을 덮는다
+func _desk11_put() -> Sprite2D:
+	if _desk11 != null and is_instance_valid(_desk11):
+		return _desk11
+	_desk11 = Sprite2D.new()
+	_desk11.texture = load("res://art/gukjang/desk11_cover.png")
+	_desk11.centered = false
+	_desk11.offset = Vector2(0, -DESK11.size.y)
+	_desk11.position = Vector2(DESK11.position.x, DESK11.end.y)    # 아래 끝으로 줄 세우기(책상 뒤 국장보다 앞)
+	_actors.add_child(_desk11)
+	_props11.append(_desk11)
+	return _desk11
+
+
+## 국장이 책상 뒤 가죽 의자로 가서 앉는다. walk면 책상 옆으로 돌아 걸어간다
+func _gukjang_sit(walk: bool) -> void:
+	if boss == null or not is_instance_valid(boss):
+		return
+	_desk11_put()
+	_cam_base = Vector2(0, -110)              # 책상 뒤 국장과 일행이 한 화면에 들게
+	create_tween().tween_property(_cam, "offset", _cam_base, 0.8)
+	if walk and boss.position.distance_to(SEAT11) > 4.0 and (_seat11 == null or not is_instance_valid(_seat11)):
+		var sit_pose: Vector3i = boss._pose
+		boss.visible = true
+		boss.pose(2, 2, 2)                    # 뒷모습으로 걸어간다
+		var side := Vector2(SEAT11.x + 150, boss.position.y)
+		var tw := create_tween()
+		tw.tween_property(boss, "position", side, 0.3)
+		tw.tween_property(boss, "position", Vector2(side.x, SEAT11.y), 0.4)
+		tw.tween_property(boss, "position", SEAT11, 0.3)
+		await tw.finished
+		if boss == null or not is_instance_valid(boss):
+			return
+		if boss._pose == Vector3i(2, 2, 2):
+			boss.pose(sit_pose.x, sit_pose.y, sit_pose.z)     # 걷는 동안 대본이 다른 자세를 정하지 않았으면 원래 자세로
+	boss.position = SEAT11
+	if _seat11 == null or not is_instance_valid(_seat11):
+		_seat11 = Sprite2D.new()
+		_seat11.centered = false
+		_seat11.position = SEAT11_AT
+		_actors.add_child(_seat11)
+		_props11.append(_seat11)
+		_seat11_sync()
+		if walk and boss.visible:
+			# 걸어온 작은 그림이 의자 그림으로 확 바뀌지 않게 잠깐 겹쳐 흐린다
+			_seat11.modulate.a = 0.0
+			var tf := create_tween().set_parallel()
+			tf.tween_property(_seat11, "modulate:a", 1.0, 0.3)
+			tf.tween_property(boss, "modulate:a", 0.0, 0.3)
+			await tf.finished
+			if boss == null or not is_instance_valid(boss):
+				return
+			boss.modulate.a = 1.0
+	boss.visible = false
+	_seat11_sync()
+
+
+## 앉아 있는 동안: 대본이 정한 자세에 맞는 의자 그림으로
+func _seat11_sync() -> void:
+	if _seat11 == null or not is_instance_valid(_seat11) or boss == null or not is_instance_valid(boss):
+		return
+	var p := "res://art/gukjang/%s.png" % SEAT11_POSE.get(boss._pose, "gukjang_seat")
+	if not ResourceLoader.exists(p):
+		p = SEAT11_PIC
+	if _seat11.texture == null or _seat11.texture.resource_path != p:
+		_seat11.texture = load(p)
+		_seat11.offset = Vector2(-_seat11.texture.get_width() / 2.0, -_seat11.texture.get_height())
 
 
 ## 서랍 장면 그림만(11-8을 다시 틀 때 바탕)
@@ -9008,6 +9117,7 @@ func _on_page11(p: Dictionary) -> void:
 		_hide_form8()
 		if boss != null and is_instance_valid(boss):
 			boss.pose(3, 1, 0)
+			_gukjang_sit(true)                  # 대본대로 책상 뒤 가죽 의자로 돌아가 앉는다(손님 의자에 앉지 않게)
 	elif "국장이 읽는다. 삼십 년 만에" in t:
 		if boss != null and is_instance_valid(boss):
 			boss.pose(3, 1, 1)
@@ -9483,6 +9593,7 @@ func _the_end12() -> void:
 	_cam.reset_smoothing()
 	for c: Node2D in party:
 		c.snap_to_leader()
+	_save()                                 # 마을에 닿자마자: 밝아지는 동안 꺼도 엔딩을 본 기록이 남게
 	await _fade_to(0.0, 1.0)
 	player.frozen = false
 	hud.show_tip("엔딩 뒤에도", "엔딩을 봤습니다. 이세계는 그대로 남아 있어 계속 돌아다닐 수 있습니다.")

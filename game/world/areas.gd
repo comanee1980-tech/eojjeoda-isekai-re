@@ -659,8 +659,8 @@ static func all() -> Dictionary:
 		},
 		"office11": {
 			"name": "국장실",
-			"bg": "res://art/bg/office8.png",
-			"walk": "res://art/bg/office8_walk.png",
+			"bg": "res://art/bg/office11.png",          # 8장 국장실에서 책상 앞 손님 의자만 지운 것
+			"walk": "res://art/bg/office11_walk.png",
 			"armed": true,
 			"start": Vector2(959, 900),
 			"chimneys": [], "lamps": [],
