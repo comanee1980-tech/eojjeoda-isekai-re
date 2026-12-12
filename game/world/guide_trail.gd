@@ -31,11 +31,12 @@ func tick(delta: float) -> void:
 	_redo -= delta
 	_flash -= delta
 	var mode := Screen.guide_mode()
+	if _flash <= 0.0 and not _tg.is_empty():
+		_tg = {}                             # 잠깐 보인 의뢰 길은 시간이 다 되면 주요 목표로 돌아간다(늘 켬에서도)
+		_redo = 0.0
 	if mode == "off" or (mode == "click" and _flash <= 0.0):     # 껐거나, 누른 뒤 시간이 다 됐다
 		visible = false
 		_path = PackedVector2Array()
-		if _flash <= 0.0:
-			_tg = {}
 		return
 	modulate.a = clampf(_flash, 0.0, 1.0) if mode == "click" else 1.0        # 마지막 1초에 흐려진다
 	var g: Vector2 = _find_goal()

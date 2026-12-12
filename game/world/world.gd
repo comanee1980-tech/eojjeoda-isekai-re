@@ -476,8 +476,12 @@ func _ready() -> void:
 			if flags.get("step", "") in ["c12_last", "c12_ending"]:
 				flags["step"] = "c12_desk"          # 마지막 한 장·엔딩 도중의 저장: 창구로
 			# 예전 저장: 보스를 쓰러뜨린 뒤 승리 대화 중에 꺼서 다음 단계로 못 넘어간 것
-			for old: Array in [["boss", "boss_kingslime", "kingslime"], ["c2_boss", "boss_shroomking", "shroomking"], ["c10_boss", "boss_gyeoksik", "gyeoksik"]]:
+			for old: Array in [["boss", "boss_kingslime", "kingslime"], ["c2_boss", "boss_shroomking", "shroomking"], ["c10_boss", "boss_gyeoksik", "gyeoksik"],
+					["c3_ruin", "boss_catboss", "catboss"], ["c3_boss", "boss_turtle", "turtle"], ["c4_cave", "boss_golem", "golem"], ["c4_boss", "boss_yeti", "yeti"],
+					["c5_temple", "boss_octo", "octo"], ["c5_boss", "boss_fogking", "fogking"], ["c6_highway", "boss_injoo", "injoo"], ["c7_boss", "boss_staple", "staple"]]:
 				if flags.get("step", "") == old[0] and flags.get(old[1], false) and not flags.has("boss_win"):
+					if old[2] == "staple" and flags.get("c7_guards", false):
+						continue                     # 7-7 근위대 장면이 이미 시작됐다(아래에서 그 장면부터)
 					flags["boss_win"] = old[2]
 			player.exp = int(s.get("exp", 0))
 			player.learned = s.get("learned", {})
@@ -492,8 +496,38 @@ func _ready() -> void:
 			if flags.get("step", "") == "c8_archive" and start_area == "hall":
 				start_area = "archive"
 				start_pos = _areas["archive"]["start"]
+			if flags.get("c12_done", false) and start_area == "archive12":
+				start_area = "town"                 # 엔딩 크레딧 도중의 저장: 끝난 뒤처럼 마을에서
+				start_pos = Vector2.INF
+			# 보스 승리 장면을 이어 갈 기록: 그 보스가 있던 구역에서 연다(다른 곳에서 저장됐어도)
+			if flags.has("boss_win"):
+				for aid: String in _areas.keys():
+					if String(_areas[aid].get("boss", {}).get("kind", "")) == String(flags["boss_win"]):
+						if start_area != aid:
+							start_area = aid
+							start_pos = _areas[aid]["start"]
+						break
 			# 다른 장의 컷신 도중 저장(예전 판에서 생김): 그 컷신 첫머리부터 다시
 			match String(flags.get("step", "")):
+				"c6_end":
+					if not flags.get("c6_done", false):
+						_resume_scene = "ledger6"        # 6-8 검문소 명부부터
+				"c7_boss":
+					if flags.get("c7_guards", false) and not flags.get("c7_done", false):
+						_resume_scene = "guards7"        # 7-7 근위대부터(열쇠·루루 떠남은 장면 안에서 한 번만 정해진다)
+				"c8_end":
+					if not flags.get("c8_done", false):
+						start_area = "west"
+						start_pos = Vector2(560, 540)
+						_resume_scene = "meadow8"        # 8-9 풀밭부터
+				"c9_end":
+					if not flags.get("c9_done", false):
+						_resume_scene = "tie9"           # 9-8 넥타이부터
+				"c10_room":
+					_resume_scene = "room10"             # 10-2 루루의 방부터
+				"c10_end":
+					if not flags.get("c10_done", false):
+						_resume_scene = "close10"        # 10-7 영구 폐쇄부터
 				"c2_fest":
 					_resume_scene = "fest"           # 축제(2-8)부터. _festival이 모렐 무대 앞으로 옮긴다
 				"c8_office":
@@ -523,6 +557,7 @@ func _ready() -> void:
 						start_pos = DOOR11
 				"c11_boss2":
 					flags["step"] = "c11_boss1"      # 2단계 도중: 국장실 문 앞에서 국장전 처음부터(지고 다시 하는 것과 같다)
+					flags["bench"] = BENCH11.duplicate()   # 연계 중 한 명만 나와 있던 편성을 국장전 셋으로
 					start_area = "archive11"
 					start_pos = DOOR11
 				"c11_drawer":
@@ -1046,7 +1081,9 @@ func refresh_cast(rebuild_npcs: bool = true) -> void:
 		party[party.size() - 1].snap_to_leader()
 	if rebuild_npcs:
 		_build_npcs()
-		_save()
+		# 장면이 이어지는 중(대화·묶임·구역 이동)이면 저장하지 않는다. 장면이 끝날 때 대화 끝 처리가 저장한다
+		if _scene_free():
+			_save()
 
 
 ## 대본의 한 장면을 통째로(모든 토막) 줄로 돌려준다.
@@ -2201,7 +2238,8 @@ func _on_monster_defeated(kind: String) -> void:
 		Sound.play("pickup", -4.0)
 		_float_text("+" + Quests.NAMES[it], player.global_position + Vector2(-30, -84), Color(0.8, 1.0, 0.7), it)
 	kills[kind] = int(kills.get(kind, 0)) + 1
-	_save()
+	if _scene_free():
+		_save()                             # 장면 도중(대화·묶임·구역 이동)에는 장면이 끝날 때 저장된다
 
 
 func _on_died() -> void:
@@ -2215,6 +2253,8 @@ func _on_died() -> void:
 		Story11.set_step(self, "c11_boss1")
 		_papers11 = 2 * Story11.ORDER.size()
 		_ult11 = {}
+		flags["bench"] = BENCH11.duplicate()
+		refresh_cast(false)
 		load_area("archive11", DOOR11)
 	else:
 		load_area("town")            # 쓰러지면 마을 광장에서 다시 일어난다(돈은 줄지 않는다)
@@ -2272,11 +2312,15 @@ func go_to(exit: Dictionary) -> void:
 	load_area(exit["to"], exit["at"], exit.get("face", -1))
 	await get_tree().process_frame
 	var scene_on: bool = player.frozen or box.active
-	player.frozen = true
+	if not scene_on:
+		player.frozen = true
 	var tw2 := create_tween()
 	tw2.tween_property(_fade, "color:a", 0.0, 0.3)
 	await tw2.finished
-	player.frozen = false
+	if box.active:
+		player.frozen = true            # 들어서자마자 대화가 열렸다: 대화가 끝날 때(_on_talk_finished) 풀린다
+	elif not scene_on:
+		player.frozen = false           # 장면이 묶어 둔 것은 그 장면이 푼다
 	_moving_area = false
 	if not scene_on:
 		_save()                         # 들어서자마자 장면이 시작됐으면 저장하지 않는다(장면 도중 저장 막기)
@@ -2830,9 +2874,16 @@ func _on_talk_finished() -> void:
 		_save()
 
 
+## 장면 도중이 아니다: 자동 저장해도 이어 하기가 막히지 않는 때
+func _scene_free() -> bool:
+	return not box.active and not player.frozen and not _moving_area
+
+
 func _save() -> bool:
 	if _test:
 		return true
+	if not flags.has("step"):
+		flags["step"] = "hello"                 # 이야기는 step이 없으면 처음으로 본다(저장 검사에 걸리지 않게)
 	var ok := Util.save_game({"area": area_id, "x": player.position.x, "y": player.position.y, "talked": talked, "kills": kills, "flags": flags,
 		"level": player.level, "exp": player.exp, "learned": player.learned,
 		"gold": gold, "items": items, "play_sec": play_sec})
@@ -2894,15 +2945,21 @@ func open_game_menu() -> void:
 	hud.get_parent().add_child(_menu)
 	_menu.note("플레이 시간 " + Util.play_time(play_sec))
 	get_tree().paused = true
-	_menu.closed.connect(func() -> void: get_tree().paused = false)
+	_save_fail_ok = ""                      # 메뉴를 새로 열면 나가기 경고도 처음부터
+	_menu.closed.connect(func() -> void:
+		get_tree().paused = false
+		_save_fail_ok = "")
 	_menu.picked.connect(_menu_pick)
 
 
 func _menu_pick(what: String) -> void:
+	if what != _save_fail_ok:
+		_save_fail_ok = ""                  # 같은 경고를 본 바로 다음에 같은 것을 눌렀을 때만 저장 없이 나간다
 	match what:
 		"save":
 			_toast_at = -99.0
 			if _save():
+				_save_fail_ok = ""
 				_menu.note("저장했습니다 (%d번 칸)" % Util.slot)
 			else:
 				_menu.note("저장하지 못했습니다. 다시 눌러 보세요")
@@ -6633,10 +6690,10 @@ func _ch7_tick(delta: float) -> void:
 ## 7-7: 근위대가 들어온다(무릎 꿇는 그림) → 7-8 계약 → 7-9 열쇠
 func _guards_arrive() -> void:
 	flags["c7_guards"] = true
+	player.frozen = true                    # 장면 시작: 등장인물 갱신이 장면 도중 저장을 하지 않게 먼저 묶는다
 	for id: String in _bound.keys():
 		_unbind(id)
 	refresh_cast()
-	player.frozen = true
 	await _wait(0.6)
 	_after_talk = func() -> void: _contract()
 	box.play(scene_lines("7-7"))
@@ -6995,6 +7052,26 @@ func _meadow8() -> void:
 	tw2.tween_property(_fade, "color", Color(1, 1, 1, 0), 1.6)
 	await tw2.finished
 	_fade.color = Color(0, 0, 0, 0)
+	var lines: Array = scene_lines("8-9")
+	lines = lines.filter(func(l: Dictionary) -> bool: return not (l.get("who", "") == "" and l["t"] == "say" and ("8장. 국장. 끝" in String(l["text"]) or "2막 끝" in String(l["text"]))))
+	_after_talk = func() -> void: _chapter8_end()
+	box.play(lines)
+
+
+## 8-9 도중의 저장을 불러왔을 때: 풀밭에서 8-9를 다시(동료 명단 gone8은 있으면 그대로)
+func _meadow8_resume() -> void:
+	player.frozen = true
+	if not flags.has("gone8") or (flags["gone8"] as Array).is_empty():
+		var g: Array = CREW8.filter(func(id: String) -> bool: return flags.get(id, false))
+		if not g.is_empty():
+			flags["gone8"] = g
+	for id: String in CREW8:
+		flags[id] = false
+	flags["bench"] = []
+	flags["mungge"] = false
+	flags["no_sword"] = true
+	refresh_cast(false)
+	_pic8 = _cover_pic("res://art/bg/meadow_alone.png")
 	var lines: Array = scene_lines("8-9")
 	lines = lines.filter(func(l: Dictionary) -> bool: return not (l.get("who", "") == "" and l["t"] == "say" and ("8장. 국장. 끝" in String(l["text"]) or "2막 끝" in String(l["text"]))))
 	_after_talk = func() -> void: _chapter8_end()
@@ -8487,11 +8564,12 @@ func center11_done() -> void:
 
 
 ## 막이 찢어진다: 국장실 문이 열린다. 국장 앞에는 셋이 같이 선다
+const BENCH11 := ["minari", "nana", "kkubeok", "lulu"]    ## 국장전: 철수·봉구·돌쇠가 나서고 나머지는 쉰다
 func _open11() -> void:
 	_drop_pic11()
 	_hide_form8()
 	_papers11 = 2 * Story11.ORDER.size()
-	flags["bench"] = ["minari", "nana", "kkubeok", "lulu"]
+	flags["bench"] = BENCH11.duplicate()
 	Story11.set_step(self, "c11_boss1")
 	if _curtain11 != null and is_instance_valid(_curtain11):
 		var tw := create_tween()
@@ -8514,6 +8592,18 @@ func _do_resume_scene() -> void:
 			_festival()
 		"sign10":
 			_sign10()
+		"ledger6":
+			_ledger_hall()
+		"guards7":
+			_guards_arrive()
+		"meadow8":
+			_meadow8_resume()
+		"tie9":
+			_tie9()
+		"room10":
+			_room10()
+		"close10":
+			_close10()
 	_resume_scene = ""
 
 

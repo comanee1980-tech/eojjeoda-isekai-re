@@ -137,10 +137,12 @@ static func save_game(data: Dictionary) -> bool:
 	f.store_string(text)
 	f.close()
 	var back: Variant = JSON.parse_string(FileAccess.get_file_as_string(tmp))
-	if not (back is Dictionary and (back as Dictionary).has("flags")):
+	if not save_valid(back):
 		push_error("저장 못 함(확인): " + tmp)
 		DirAccess.remove_absolute(tmp)
 		return false
+	if FileAccess.file_exists(path) and not save_valid(JSON.parse_string(FileAccess.get_file_as_string(path))):
+		DirAccess.remove_absolute(path)     # 깨진 본 파일은 백업으로 옮기지 않는다(마지막 정상 백업을 지킨다)
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(path + ".bak")
 		if DirAccess.rename_absolute(path, path + ".bak") != OK:
@@ -161,9 +163,27 @@ static func load_game(k: int = 0) -> Dictionary:
 	for p: String in [path, path + ".bak"]:
 		if FileAccess.file_exists(p):
 			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
-			if d is Dictionary and (d as Dictionary).has("flags"):
+			if save_valid(d):
 				return d
 	return {}
+
+
+## 쓸 수 있는 저장인가: 읽을 때와 저장 직후 확인에 같은 기준을 쓴다
+static func save_valid(d: Variant) -> bool:
+	if not d is Dictionary:
+		return false
+	var fl: Variant = (d as Dictionary).get("flags")
+	if not fl is Dictionary or not (fl as Dictionary).get("step") is String:
+		return false
+	var st: String = (fl as Dictionary)["step"]
+	if not (st in load("res://world/story.gd").STEPS or st == "free"):
+		return false
+	for k: String in ["level", "gold", "exp", "x", "y"]:
+		if (d as Dictionary).has(k) and not ((d as Dictionary)[k] is float or (d as Dictionary)[k] is int):
+			return false
+	if (d as Dictionary).has("area") and not (d as Dictionary)["area"] is String:
+		return false
+	return true
 
 
 ## 그 칸에 파일은 있는데 읽을 수 없다(빈 칸과 구별)
