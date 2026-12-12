@@ -454,6 +454,12 @@ func _ready() -> void:
 			talked = s.get("talked", {})
 			kills = s.get("kills", {})
 			flags = s.get("flags", {})
+			if flags.get("pet9") is Array:
+				var pet9: Array = []                # 9장 연명 서명: 저장에서 실수로 읽힌 번호를 정수로, 겹친 것은 빼고(불러올 때마다 쌓이던 것)
+				for v: Variant in flags["pet9"]:
+					if (v is int or v is float) and int(v) >= 0 and int(v) <= 5 and not int(v) in pet9:
+						pet9.append(int(v))
+				flags["pet9"] = pet9
 			if flags.get("c3_done", false) and flags.get("step", "") == "c3_end":
 				flags["step"] = "c4_road"          # 4장 전에 3장을 끝낸 저장: 동쪽 설원 길을 연다
 			if flags.get("c4_done", false) and flags.get("step", "") == "c4_end":
@@ -466,6 +472,8 @@ func _ready() -> void:
 				_open_ch8()                         # 8장 전에 7장을 끝낸 저장: 승강기가 문서고로 내려간다
 			if flags.get("c8_done", false) and flags.get("step", "") == "c8_end":
 				_ch9_pending = true                 # 9장 전에 8장을 끝낸 저장: 여관 「꿀잠」에서 깨어난다
+			if flags.get("c9_done", false) and flags.get("step", "") == "c10_sneak" and s.get("area", "") != "town":
+				flags["c10_intro_done"] = true      # 예전 판에서 이미 잠입하던 저장(왕도·왕궁 뜰 등): 10-1은 본 것
 			if flags.get("c9_done", false) and flags.get("step", "") == "c10_sneak" and s.get("area", "") == "town" and not flags.get("c10_intro_done", false):
 				flags["step"] = "c9_end"            # 예전 판: 10-1 도입부 도중 마을에 저장됨 → 10장 도입부부터(왕도로)
 			if flags.get("c9_done", false) and flags.get("step", "") == "c9_end":
@@ -499,6 +507,9 @@ func _ready() -> void:
 			if flags.get("step", "") == "c8_archive" and start_area == "hall":
 				start_area = "archive"
 				start_pos = _areas["archive"]["start"]
+			if flags.get("step", "") == "c10_sneak" and start_area == "town" and flags.get("c10_intro_done", false):
+				start_area = "capital"              # 잠입 중 마을 저장(예전 가도 패배): 배편을 찾지 않게 왕도 골목에서
+				start_pos = CAP10_START
 			if flags.get("c12_done", false) and start_area == "archive12":
 				start_area = "town"                 # 엔딩 크레딧 도중의 저장: 끝난 뒤처럼 마을에서
 				start_pos = Vector2.INF
@@ -1887,6 +1898,8 @@ func _check_tips() -> void:
 
 
 func _on_skill_used(who: String, skill: String, is_ult: bool) -> void:
+	if is_ult and not _ult11.is_empty() and ULT11[int(_ult11["i"])] == who:
+		_ult11["used"] = true               # 국장전 연계: 그 차례의 동료가 정말 필살기를 썼다
 	var c: Node2D = null
 	for p: Node2D in party:
 		if p.id == who:
@@ -2269,6 +2282,8 @@ func _on_died() -> void:
 		flags["bench"] = BENCH11.duplicate()
 		refresh_cast(false)
 		load_area("archive11", DOOR11)
+	elif Story.step(self) == "c10_sneak" and area_id != "town":
+		load_area("capital", CAP10_START)   # 잠입 중(가도 등에서) 쓰러짐: 마을이 아니라 왕도 골목에서 다시
 	elif RETRY_AT.has(area_id) and Story.step(self) == RETRY_AT[area_id][0]:
 		# 멀리 떨어진 장의 보스전: 마을까지 돌려보내지 않고 그 보스 입구 앞에서(배편·이동석을 다시 찾지 않게)
 		load_area(RETRY_AT[area_id][1], RETRY_AT[area_id][2])
@@ -2834,6 +2849,10 @@ func talk_to(n: Node2D) -> void:
 		return
 	var story_first: bool = Story.step(self) in ["hello", "greet"] or (t.has("then") and n.who in ["촌장", "뚝딱", "철수", "봉구"]) \
 		or t.get("first", false)
+	if n.who == "뱃사공 노젓개" and t.has("then") and not story_first:
+		# 배편이 의뢰에 묻히지 않게: 기슭에서는 늘 배부터, 네벨에서는 의뢰 받기·끝내기만 먼저(진행 안내 대신 배)
+		var bq: Dictionary = Quests.talk(self, n.who)
+		story_first = area_id == "waitshore" or not bq.has("then")
 	if not story_first:
 		var sq: Dictionary = Quests.talk(self, n.who)
 		if not sq.is_empty():
@@ -5225,6 +5244,8 @@ func _lineup_data() -> Dictionary:
 
 
 func _open_lineup() -> void:
+	if _lineup_locked():
+		return
 	if _joined().size() <= 3:
 		_float_text("모두 같이 싸운다", player.global_position + Vector2(-40, -84), Color(0.9, 0.9, 0.9))
 		return
@@ -5240,6 +5261,8 @@ func _close_lineup() -> void:
 
 
 func _lineup_pick(i: int) -> void:
+	if _lineup_locked():
+		return
 	var js: Array = _joined()
 	if i < 0 or i >= js.size():
 		return
@@ -5274,6 +5297,8 @@ func _lineup_pick(i: int) -> void:
 
 ## V: 쉬는 동료를 차례로 바꾼다
 func cycle_bench() -> void:
+	if _lineup_locked():
+		return
 	var joined: Array = crew.filter(func(c: Node2D) -> bool: return flags.get(c.id, false))
 	if joined.size() <= 3:
 		_float_text("모두 같이 싸운다", player.global_position + Vector2(-40, -84), Color(0.9, 0.9, 0.9))
@@ -5749,7 +5774,17 @@ func _chapter4_end(pic: Control) -> void:
 
 # ------------------------------------------------------------------ 5장
 ## 쉬는 동료를 부른다(4–7 키 = 쉬는 순서). 뛰어들어 맡은 일만 하고 빠진다. 다시 쓰기까지 두 배
+## 국장전 2단계(동료 일곱이 차례로 필살기)에는 편성을 못 바꾼다: 차례의 동료가 첫 자리에 있어야 한다
+func _lineup_locked() -> bool:
+	if area_id == "office11" and Story.step(self) == "c11_boss2":
+		_float_text("지금은 편성을 바꿀 수 없다", player.global_position + Vector2(-56, -84), Color(0.9, 0.9, 0.9))
+		return true
+	return false
+
+
 func call_bench(k: int) -> void:
+	if _lineup_locked():
+		return
 	var b: Array = _bench()
 	if k >= b.size() or player.state == "dead" or not player.armed:
 		return
@@ -9004,7 +9039,7 @@ func _ult11_tick(delta: float) -> void:
 	_ult11["t"] += delta
 	var c: Node2D = party[0] if party.size() > 0 else null
 	if not _ult11["fired"]:
-		if c != null and c.ult < 50.0:
+		if c != null and c.ult < 50.0 and _ult11.get("used", false):
 			_ult11["fired"] = true
 			_ult11["t"] = 0.0
 		elif _ult11["t"] > 9.0 and c != null:
